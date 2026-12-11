@@ -1504,7 +1504,7 @@ function ledgerDay(d) {
     t = ledgerTotals(rows),
     net = t.income - t.expense;
   modal(
-    "거래 내역 · " + d,
+    "거래 내역 · " + d + " " + wdK(d),
     `<div class="ledger-month-summary ledger-detail-summary"><div><span>수익</span><strong class="moneyplus">${money(t.income)}</strong><small>추가 수익 ${money(t.extra)} 포함</small></div><div><span>지출</span><strong class="moneyminus">${money(t.expense)}</strong></div><div><span>순수익</span><strong class="${net < 0 ? "moneyminus" : ""}">${net < 0 ? "−" : ""}${money(Math.abs(net))}</strong></div></div><h3 class="ledger-detail-title">상세 거래 ${rows.length}건</h3>${table(
       ["구분", "항목", "금액", "메모"],
       rows.map((x) => [
@@ -1695,7 +1695,7 @@ function cookingDay(d) {
   if (!cook()) return;
   const rs = cooking.filter((x) => kdate(x.created_at) === d);
   modal(
-    "요리 납품 내역 · " + d,
+    "요리 납품 내역 · " + d + " " + wdK(d),
     `${historical("일리아나", d)?.checked ? '<p class="notice">✓ 기존 출석표 납품 완료 · 수령 확인 처리됨 · 상세 수량은 아래 표 참고</p>' : ""}<div class="donation-summary"><div><span class="muted">총 납품량</span><strong>${fmt(rs.reduce((s, x) => s + Number(x.quantity), 0))}개</strong></div><div><span class="muted">납품 건수</span><strong>${rs.length}건</strong></div></div>${cookingTable(rs)}`,
   );
 }
@@ -1835,11 +1835,84 @@ function countdown() {
     svg.classList.toggle("is-flipping", Date.now() < hgFlipUntil);
   });
 }
+let modalOutsideBound = false;
+const wdK = (d) =>
+  /^\d{4}-\d\d-\d\d$/.test(String(d))
+    ? "(" +
+      ["일", "월", "화", "수", "목", "금", "토"][
+        new Date(d + "T00:00Z").getUTCDay()
+      ] +
+      ")"
+    : "";
+let modalLockBound = false;
+function pinStatementHead(d, keepY) {
+  const head = d?.querySelector?.(".receipt-head");
+  if (!head || !document.createElement) return;
+  const top = document.createElement("div");
+  top.className = "stmt-top";
+  const body = document.createElement("div");
+  body.className = "stmt-body";
+  const rest = [...d.children].filter(
+    (x) => !x.classList.contains("modal-heading"),
+  );
+  rest.forEach((x) => body.appendChild(x));
+  top.appendChild(head);
+  d.appendChild(top);
+  d.appendChild(body);
+  d.classList.add("stmt-dialog");
+  body.scrollTop = keepY || 0;
+}
 function modal(title, html, callback) {
   const d = $("#modal");
-  d.classList.remove("receipt-dialog", "printing");
-  d.innerHTML = `<div class="modal-heading"><h2>${esc(title)}</h2><button class="close" id="closeModal" aria-label="닫기">×</button></div>${html}`;
-  if (!d.open) d.showModal();
+  d.classList.remove("receipt-dialog", "printing", "stmt-dialog");
+  d.innerHTML = `<div class="modal-heading"><h2>${esc(title)}</h2><button class="close" id="closeModal" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>${html}`;
+  if (!modalOutsideBound && d.addEventListener) {
+    modalOutsideBound = true;
+    const out = (e) => {
+      const r = d.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+    let downOut = false;
+    d.addEventListener("pointerdown", (e) => {
+      downOut = e.target === d && out(e);
+    });
+    d.addEventListener("click", (e) => {
+      if (
+        downOut &&
+        e.target === d &&
+        out(e) &&
+        !d.classList.contains("receipt-dialog")
+      )
+        d.close();
+      downOut = false;
+    });
+  }
+  if (!d.open) {
+    const de = document.documentElement;
+    if (de) {
+      de.style?.setProperty?.(
+        "--sbw",
+        Math.max(0, (window.innerWidth || 0) - (de.clientWidth || 0)) + "px",
+      );
+      de.classList?.add("modal-lock");
+    }
+    if (!modalLockBound && d.addEventListener) {
+      modalLockBound = true;
+      d.addEventListener("close", () => {
+        document.documentElement?.classList?.remove("modal-lock");
+      });
+    }
+    d.showModal();
+    d.scrollTop = 0;
+    d.querySelectorAll?.(".tablewrap,.ledger-cal-scroll").forEach((x) => {
+      x.scrollTop = 0;
+    });
+  }
   $("#closeModal").onclick = () => d.close();
   if (callback) callback(d);
 }
@@ -1904,7 +1977,11 @@ function detail(name, day) {
       ]),
     )}</article>`;
   } else content = '<p class="empty">운영 시작 전 또는 예측 범위 밖입니다.</p>';
-  modal(`${name} · ${day}`, content, () => {
+  const keepY = $("#modal").open
+    ? $("#modal").querySelector(".stmt-body")?.scrollTop || 0
+    : 0;
+  modal(`${name} · ${day} ${wdK(day)}`, content, (d) => {
+    pinStatementHead(d, keepY);
     bindRecords();
     if ($("#confirmAll"))
       $("#confirmAll").onclick = () =>

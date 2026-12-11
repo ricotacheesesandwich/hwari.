@@ -5363,3 +5363,228 @@ dialog.delivery-dialog .pv-head em {
     box-shadow: inset 0 -1px 0 var(--line);
   }
 }
+
+/* 팝업 닫기 X: 아이콘을 원 정중앙에 */
+.modal-heading .close {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  flex: none;
+}
+.modal-heading .close svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+/* 바깥 어두운 부분을 누르면 닫혀요 (명세서는 확인 버튼으로만) */
+dialog#modal:not(.receipt-dialog)::backdrop {
+  cursor: pointer;
+}
+
+/* 새로고침 버튼: 옅은 회색 테두리 */
+#refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  border: 1px solid var(--gray-3);
+  border-radius: 999px;
+  padding: 7px 14px 7px 12px;
+  color: var(--ink-2);
+}
+#refresh:hover {
+  background: var(--gray-0);
+  border-color: var(--gray-4);
+  color: var(--ink);
+}
+
+/* 구분선 안쪽 여백: 내용이 선 끝에 딱 붙지 않고 살짝 안으로 */
+.panel,
+.today-row,
+.lower-row {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.lower-main > .panel,
+.lower-row .panel {
+  padding-left: 0;
+  padding-right: 0;
+}
+.panel {
+  padding-bottom: 20px;
+}
+.lower-row {
+  padding-bottom: 28px;
+  margin-bottom: 0;
+}
+.lower-main {
+  padding-top: 6px;
+}
+.stats {
+  padding-top: 6px;
+}
+.stat {
+  padding: 14px 6px 14px 4px;
+}
+@media (max-width: 720px) {
+  .panel,
+  .today-row,
+  .lower-row {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .lower-row .panel {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .stats {
+    padding-left: 0;
+  }
+  .panel {
+    padding-bottom: 14px;
+  }
+}
+
+/* 아이콘만 있는 버튼: 일반 버튼 아이콘의 오른쪽 여백을 없애 정가운데에 */
+.modal-heading .close svg {
+  margin: 0;
+  vertical-align: 0;
+}
+
+/* 구역 아래 여백 통일: 출석표 범례 아래와 기부 내역 안내 아래가 같은 간격 */
+.panel {
+  padding-bottom: 22px;
+  margin-bottom: 26px;
+}
+.lower-row {
+  padding-bottom: 22px;
+  margin-bottom: 26px;
+}
+.lower-row .legend,
+.panel > :last-child,
+.panel .gift-note:last-child {
+  margin-bottom: 0;
+}
+/* 맨 아래 구역(나의 납품 기록 등) 아래 여백 줄이기 */
+.main > .panel:last-child,
+.main > section:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.main {
+  padding-bottom: 40px;
+}
+@media (max-width: 1100px) {
+  .main {
+    padding-bottom: 36px;
+  }
+}
+@media (max-width: 720px) {
+  .panel {
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+  }
+  .lower-row {
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+  }
+  .main {
+    padding-bottom: 112px;
+  }
+}
+
+/* 한눈에 보기: 왼쪽 구분선과의 간격 줄이기 */
+.stats {
+  padding-left: 24px;
+}
+@media (max-width: 1280px) {
+  .stats {
+    padding-left: 20px;
+  }
+}
+@media (max-width: 1100px) {
+  .stats {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+/* 기부 내역 안내와 출석표 범례의 위 간격을 16px로 통일 */
+.gift-note {
+  margin-top: 16px;
+}
+/* 팝업이 떠 있는 동안 뒤 화면 스크롤 막기 */
+html.modal-lock {
+  overflow: hidden;
+}
+html.modal-lock body {
+  padding-right: var(--sbw, 0px);
+}
+dialog#modal {
+  overscroll-behavior: contain;
+}
+
+/* 출석표 범례(완료, 확인 대기 …)만 첫 동그라미 앞에 3px 간격 */
+.dot-legend {
+  padding-left: 3px;
+}
+
+/* 작은 라벨 자간 줄이기: DELIVERY STUDIO, 날짜 · 작업 공간 줄 */
+.brand small {
+  letter-spacing: 0.08em;
+}
+.login-brand small {
+  letter-spacing: 0.06em;
+}
+.eyebrow {
+  letter-spacing: -0.07em;
+}
+
+/* 하루 납품 내역서 팝업: 팝업 제목과 내역서 제목은 고정, 아래 내용만 스크롤 */
+dialog.stmt-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+dialog.stmt-dialog .modal-heading {
+  position: static;
+  flex: none;
+}
+.stmt-top {
+  flex: none;
+  background: var(--bg);
+  border-radius: 18px 18px 0 0;
+  padding: 20px 22px 0;
+  box-shadow:
+    inset 1px 0 0 var(--line),
+    inset -1px 0 0 var(--line),
+    inset 0 1px 0 var(--line);
+}
+.stmt-top .receipt-head {
+  margin-bottom: 0;
+}
+.stmt-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.stmt-body > .receipt:first-child {
+  border-radius: 0 0 18px 18px;
+  padding-top: 12px;
+  box-shadow:
+    inset 1px 0 0 var(--line),
+    inset -1px 0 0 var(--line),
+    inset 0 -1px 0 var(--line);
+}
+@media (max-width: 720px) {
+  .stmt-top {
+    padding: 12px 12px 0;
+  }
+  .stmt-body > .receipt:first-child {
+    padding-top: 10px;
+  }
+}
