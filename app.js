@@ -8,6 +8,7 @@ import {
   plus,
   calculate,
 } from "./engine.js";
+const stagedConfirm = new Set();
 const DEMO = false,
   KEY = "hwari-v2-demo-1";
 const ACCOUNTS = [
@@ -1312,49 +1313,56 @@ function chart(m) {
   return `<div class="chart">${ds.map((d, i) => `<div class="col"><strong>${fmt(vs[i])}</strong><div class="bararea"><div class="bar" style="height:${(vs[i] / max) * 100}%"></div></div>${d.slice(5)}</div>`).join("")}</div>`;
 }
 function recordTable(rows) {
-  return table(
-    [
-      "납품자",
-      "등록 시간 (KST)",
-      "재료",
-      "수량",
-      "초과분",
-      "실물 확인",
-      ...(editor() ? ["관리"] : []),
-    ],
-    rows
-      .slice()
-      .sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at))
-      .map((e) => {
-        const d = models[e.member]?.details[e.id];
-        return [
-          esc(e.member),
-          e.legacy_credit
-            ? kdate(e.submitted_at) + " · 기존 표 (시각 미상)"
-            : dt(e.submitted_at),
-          esc(e.item),
-          fmt(e.quantity) + "개" + (e.legacy_credit ? " (할당 환산)" : ""),
-          d?.surplus
-            ? badge(
-                (e.mode === "carry" ? "이월 " : "기부 ") +
-                  fmt(d.surplus) +
-                  "개",
-              )
-            : "–",
-          e.legacy_credit || (e.confirmed_at && !canConfirm())
-            ? `<span class="verified" aria-label="실물 확인 완료" title="실물 확인 완료">✓</span>`
-            : e.confirmed_at
-              ? `<label class="check-action is-done" title="다시 누르면 확인이 취소돼요"><input type="checkbox" checked data-confirm="${esc(e.id)}"> 확인됨</label>`
+  const bar =
+    canConfirm() && rows.some(pending)
+      ? `<div class="confirm-save"><span class="confirm-save-note" data-save-note>확인할 기록을 체크한 뒤 저장하기를 눌러 주세요. 저장한 기록은 바꿀 수 없어요.</span><button type="button" class="primary small" data-save-confirm disabled>저장하기</button></div>`
+      : "";
+  return (
+    '<div class="record-block">' +
+    table(
+      [
+        "납품자",
+        "등록 시간 (KST)",
+        "재료",
+        "수량",
+        "초과분",
+        "실물 확인",
+        ...(editor() ? ["관리"] : []),
+      ],
+      rows
+        .slice()
+        .sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at))
+        .map((e) => {
+          const d = models[e.member]?.details[e.id];
+          return [
+            esc(e.member),
+            e.legacy_credit
+              ? kdate(e.submitted_at) + " · 기존 표 (시각 미상)"
+              : dt(e.submitted_at),
+            esc(e.item),
+            fmt(e.quantity) + "개" + (e.legacy_credit ? " (할당 환산)" : ""),
+            d?.surplus
+              ? badge(
+                  (e.mode === "carry" ? "이월 " : "기부 ") +
+                    fmt(d.surplus) +
+                    "개",
+                )
+              : "–",
+            e.legacy_credit || e.confirmed_at
+              ? `<span class="verified" aria-label="실물 확인 완료" title="실물 확인 완료">✓</span>`
               : canConfirm()
-                ? `<label class="check-action"><input type="checkbox" data-confirm="${esc(e.id)}"> 확인</label>`
+                ? `<label class="check-action"><input type="checkbox" data-confirm="${esc(e.id)}" ${stagedConfirm.has(e.id) ? "checked" : ""}> 확인</label>`
                 : badge("확인 대기"),
-          ...(editor()
-            ? [
-                `<button class="small" data-edit="${esc(e.id)}">정정</button> <button class="small danger" data-void="${esc(e.id)}">취소</button>`,
-              ]
-            : []),
-        ];
-      }),
+            ...(editor()
+              ? [
+                  `<button class="small" data-edit="${esc(e.id)}">정정</button> <button class="small danger" data-void="${esc(e.id)}">취소</button>`,
+                ]
+              : []),
+          ];
+        }),
+    ) +
+    bar +
+    "</div>"
   );
 }
 
@@ -1716,7 +1724,7 @@ function cookingView() {
     ) +
     panel(
       "재료 납품 확인",
-      "날짜별 납품 기록 · 체크하면 실물 확인 처리됩니다.",
+      "날짜별 납품 기록 · 체크한 뒤 저장하면 실물 확인 처리됩니다.",
       recordTable(active().filter((e) => kdate(e.submitted_at) === selected)),
       `<input id="selected" type="date" value="${selected}" aria-label="납품 날짜">`,
     ) +
@@ -1946,7 +1954,7 @@ function detail(name, day) {
         model.details[e.id]?.applied.some((a) => a.day === day) &&
         kdate(e.submitted_at) !== day,
     );
-    content = `<article class="receipt"><div class="receipt-head"><div><div class="eyebrow">HWARI / DAILY STATEMENT</div><h3>하루 납품 내역서</h3><p>${esc(name)} · ${day}</p></div><div class="receipt-status">${badge(st[2].split(" · ")[0], done ? "ok" : st[0] === "late" ? "late" : "warn")}${canConfirm() && rows.some(pending) ? '<button class="primary small" id="confirmAll">미확인 모두 체크</button>' : ""}</div></div><div class="receipt-stats"><div><span>총 필요량</span><strong>${fmt(total(r.required))}개</strong></div><div><span>충당 수량</span><strong>${fmt(total(r.filled))}개</strong></div><div><span>남은 수량</span><strong class="${done ? "moneyplus" : "moneyminus"}">${fmt(total(r.remaining))}개</strong></div></div><div class="receipt-progress">${progress(total(r.required) ? (total(r.filled) / total(r.required)) * 100 : 100)}</div><h4>01. 재료별 할당 및 충당 내역</h4>${table(
+    content = `<article class="receipt"><div class="receipt-head"><div><div class="eyebrow">HWARI / DAILY STATEMENT</div><h3>하루 납품 내역서</h3><p>${esc(name)} · ${day}</p></div><div class="receipt-status">${badge(st[2].split(" · ")[0], done ? "ok" : st[0] === "late" ? "late" : "warn")}${canConfirm() && rows.some(pending) ? '<button class="small" id="confirmAll">미확인 모두 체크</button>' : ""}</div></div><div class="receipt-stats"><div><span>총 필요량</span><strong>${fmt(total(r.required))}개</strong></div><div><span>충당 수량</span><strong>${fmt(total(r.filled))}개</strong></div><div><span>남은 수량</span><strong class="${done ? "moneyplus" : "moneyminus"}">${fmt(total(r.remaining))}개</strong></div></div><div class="receipt-progress">${progress(total(r.required) ? (total(r.filled) / total(r.required)) * 100 : 100)}</div><h4>01. 재료별 할당 및 충당 내역</h4>${table(
       ["재료", "기본", "이자", "필요", "납품 충당", "이월 충당", "잔여"],
       materialKeys.map((k) => [
         k,
@@ -1984,8 +1992,13 @@ function detail(name, day) {
     pinStatementHead(d, keepY);
     bindRecords();
     if ($("#confirmAll"))
-      $("#confirmAll").onclick = () =>
-        confirmRecords(rows.filter(pending).map((e) => e.id));
+      $("#confirmAll").onclick = () => {
+        d.querySelectorAll("[data-confirm]").forEach((x) => {
+          x.checked = true;
+          stagedConfirm.add(x.dataset.confirm);
+        });
+        syncConfirmBars();
+      };
   });
 }
 function log(action, detail, member = null) {
@@ -2013,14 +2026,38 @@ async function perform(fn) {
 function requireEditor() {
   if (!editor()) throw Error("편집 관리자만 수정할 수 있습니다.");
 }
+function syncConfirmBars() {
+  document.querySelectorAll("[data-save-confirm]").forEach((btn) => {
+    const box = btn.closest(".record-block") || document,
+      n = [...box.querySelectorAll("[data-confirm]")].filter(
+        (x) => x.checked,
+      ).length;
+    btn.disabled = !n;
+    btn.textContent = n ? `저장하기 (${n}건)` : "저장하기";
+  });
+}
 function bindRecords() {
   document.querySelectorAll("[data-confirm]").forEach(
     (b) =>
       (b.onchange = () => {
-        if (b.checked) confirmRecords([b.dataset.confirm], b);
-        else unconfirmRecord(b.dataset.confirm, b);
+        if (b.checked) stagedConfirm.add(b.dataset.confirm);
+        else stagedConfirm.delete(b.dataset.confirm);
+        syncConfirmBars();
       }),
   );
+  document.querySelectorAll("[data-save-confirm]").forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const box = btn.closest(".record-block") || document,
+          ids = [...box.querySelectorAll("[data-confirm]")]
+            .filter((x) => x.checked)
+            .map((x) => x.dataset.confirm);
+        if (!ids.length) return;
+        ids.forEach((id) => stagedConfirm.delete(id));
+        confirmRecords(ids, btn);
+      }),
+  );
+  syncConfirmBars();
   document.querySelectorAll("[data-edit]").forEach(
     (b) =>
       (b.onclick = () => {
