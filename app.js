@@ -591,7 +591,14 @@ function logEntries(rows = active()) {
               actor: x.actor,
               member: "일리아나",
               type: "요리 납품",
-              desc: x.dish + " " + fmt(x.quantity) + "개",
+              desc:
+                x.dish +
+                " " +
+                fmt(x.quantity) +
+                "개" +
+                (cookDay(x) !== kdate(x.created_at)
+                  ? " · " + cookDay(x) + " 요리"
+                  : ""),
             },
           ]),
       ...(x.received_at
@@ -1542,37 +1549,46 @@ function bindLedgerCalendar() {
 }
 
 const cookReceived = (x) => !!(x.received_at || x.legacy_import);
+// 요리한 날짜. 예전 기록처럼 비어 있으면 납품한 날로 봅니다.
+const cookDay = (x) => x.cook_date || kdate(x.created_at);
 const cookingPending = () => cooking.filter((x) => !cookReceived(x));
 const sortCooking = (rows) =>
   rows
     .slice()
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    .sort(
+      (a, b) =>
+        cookDay(b).localeCompare(cookDay(a)) ||
+        Date.parse(b.created_at) - Date.parse(a.created_at),
+    );
 let cookingFilters = { from: "", to: "", dish: "", status: "" };
 function cookingTable(rows = cooking) {
   return table(
-    ["납품 시각", "요리 종류", "수량", "메모 / 상세 요리", "수령 확인"],
-    rows
-      .slice()
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-      .map((x) => [
-        x.legacy_import
-          ? kdate(x.created_at) + " · 기존 기록"
-          : dt(x.created_at),
-        esc(x.dish),
-        fmt(x.quantity) + "개",
-        `<span class="wrap-note">${esc(x.note || "–")}</span>`,
-        cookReceived(x)
-          ? '<span class="verified" aria-label="수령 확인 완료" title="수령 확인 완료">✓</span>'
-          : editor()
-            ? `<label class="check-action"><input type="checkbox" data-receive="${esc(x.id)}"> 수령 확인</label>`
-            : badge("수령 대기"),
-      ]),
+    [
+      "요리 날짜",
+      "납품 시각",
+      "요리 종류",
+      "수량",
+      "메모 / 상세 요리",
+      "수령 확인",
+    ],
+    sortCooking(rows).map((x) => [
+      `<strong>${cookDay(x)} ${wdK(cookDay(x))}</strong>`,
+      x.legacy_import ? kdate(x.created_at) + " · 기존 기록" : dt(x.created_at),
+      esc(x.dish),
+      fmt(x.quantity) + "개",
+      `<span class="wrap-note">${esc(x.note || "–")}</span>`,
+      cookReceived(x)
+        ? '<span class="verified" aria-label="수령 확인 완료" title="수령 확인 완료">✓</span>'
+        : editor()
+          ? `<label class="check-action"><input type="checkbox" data-receive="${esc(x.id)}"> 수령 확인</label>`
+          : badge("수령 대기"),
+    ]),
   );
 }
 function filteredCooking() {
   const f = cookingFilters;
   return cooking.filter((x) => {
-    const d = kdate(x.created_at);
+    const d = cookDay(x);
     return (
       (!f.from || d >= f.from) &&
       (!f.to || d <= f.to) &&
@@ -1587,7 +1603,7 @@ function cookingLogsView() {
   return panel(
     "요리 납품 로그",
     "수령 완료 기록을 포함한 전체 요리 납품 내역",
-    `<div class="log-filters cooking-filters"><div class="field"><label for="cookFrom">시작 날짜</label><input id="cookFrom" type="date" value="${esc(f.from)}"></div><div class="field"><label for="cookTo">종료 날짜</label><input id="cookTo" type="date" value="${esc(f.to)}"></div><div class="field"><label for="cookDish">요리 종류</label><select id="cookDish"><option value="">전체</option>${DISHES.map((d) => `<option ${f.dish === d ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div><div class="field"><label for="cookStatus">수령 여부</label><select id="cookStatus"><option value="">전체</option><option value="pending" ${f.status === "pending" ? "selected" : ""}>미확인</option><option value="received" ${f.status === "received" ? "selected" : ""}>수령 완료</option></select></div><button id="resetCookingLogs">초기화</button></div><div id="filteredCooking"><span id="pg-cook" class="pg-anchor"></span>${cookingPaged()}</div>`,
+    `<div class="log-filters cooking-filters"><div class="field"><label for="cookFrom">요리 날짜 (부터)</label><input id="cookFrom" type="date" value="${esc(f.from)}"></div><div class="field"><label for="cookTo">요리 날짜 (까지)</label><input id="cookTo" type="date" value="${esc(f.to)}"></div><div class="field"><label for="cookDish">요리 종류</label><select id="cookDish"><option value="">전체</option>${DISHES.map((d) => `<option ${f.dish === d ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div><div class="field"><label for="cookStatus">수령 여부</label><select id="cookStatus"><option value="">전체</option><option value="pending" ${f.status === "pending" ? "selected" : ""}>미확인</option><option value="received" ${f.status === "received" ? "selected" : ""}>수령 완료</option></select></div><button id="resetCookingLogs">초기화</button></div><div id="filteredCooking"><span id="pg-cook" class="pg-anchor"></span>${cookingPaged()}</div>`,
   );
 }
 function cookingPaged() {
@@ -1611,7 +1627,7 @@ function openReceive(x) {
   if (!editor() || x.received_at) return;
   modal(
     "완성 요리 수령 확인",
-    `<p class="muted">${esc(x.dish)} · ${fmt(x.quantity)}개 · ${kdate(x.created_at)}</p><form id="receiveForm" class="formgrid"><div class="field wide"><label>가계부 항목</label><div class="delivery-need"><strong>판매수익</strong></div></div>${x.legacy_import ? '<div class="field wide"><label>기존 판매액 처리</label><select id="receiveMode"><option value="existing">기존 가계부에 이미 반영됨 (추가 등록 없음)</option><option value="new">아직 등록하지 않은 판매수익 추가</option></select></div>' : ""}<div id="receiveDateField" class="field wide"><label for="receiveDate">판매 날짜</label><input id="receiveDate" type="date" value="${x.legacy_import ? kdate(x.created_at) : today()}" required></div><div id="receiveAmountField" class="field wide"><label for="receiveAmount">실제 판매 금액 (원)</label><input id="receiveAmount" type="number" min="1" max="1000000000000" step="1" required placeholder="실제 판매액 입력"><small class="muted">수령 확인과 동시에 판매수익으로 한 번만 등록됩니다.</small></div><div class="modal-actions wide"><button type="button" id="cancelReceive">취소</button><button type="submit" class="primary">수령 확인</button></div></form>`,
+    `<p class="muted">${esc(x.dish)} · ${fmt(x.quantity)}개 · ${cookDay(x)} 요리 · ${kdate(x.created_at)} 납품</p><form id="receiveForm" class="formgrid"><div class="field wide"><label>가계부 항목</label><div class="delivery-need"><strong>판매수익</strong></div></div>${x.legacy_import ? '<div class="field wide"><label>기존 판매액 처리</label><select id="receiveMode"><option value="existing">기존 가계부에 이미 반영됨 (추가 등록 없음)</option><option value="new">아직 등록하지 않은 판매수익 추가</option></select></div>' : ""}<div id="receiveDateField" class="field wide"><label for="receiveDate">판매 날짜</label><input id="receiveDate" type="date" value="${x.legacy_import ? kdate(x.created_at) : today()}" required></div><div id="receiveAmountField" class="field wide"><label for="receiveAmount">실제 판매 금액 (원)</label><input id="receiveAmount" type="number" min="1" max="1000000000000" step="1" required placeholder="실제 판매액 입력"><small class="muted">수령 확인과 동시에 판매수익으로 한 번만 등록됩니다.</small></div><div class="modal-actions wide"><button type="button" id="cancelReceive">취소</button><button type="submit" class="primary">수령 확인</button></div></form>`,
     () => {
       const sync = () => {
         const skip = $("#receiveMode")?.value === "existing";
@@ -1665,10 +1681,10 @@ function cookingCalendar() {
     offset = new Date(first + "T00:00Z").getUTCDay(),
     count = Number(last.slice(8)),
     monthRows = cooking.filter(
-      (x) => kdate(x.created_at) >= first && kdate(x.created_at) <= last,
+      (x) => cookDay(x) >= first && cookDay(x) <= last,
     ),
     days = new Set([
-      ...monthRows.map((x) => kdate(x.created_at)),
+      ...monthRows.map((x) => cookDay(x)),
       ...history
         .filter(
           (h) =>
@@ -1679,12 +1695,12 @@ function cookingCalendar() {
         )
         .map((h) => h.day),
     ]);
-  return `<div class="month-summary"><strong>${Number(first.slice(5, 7))}월 납품 ${days.size}일 · 총 납품 ${fmt(monthRows.reduce((s, x) => s + Number(x.quantity), 0))}개</strong><span class="muted">요리 납품은 마감 및 지각 기준이 없습니다.</span></div><div class="month-grid">${["일", "월", "화", "수", "목", "금", "토"].map((w) => `<div class="weekday">${w}</div>`).join("")}${Array.from(
+  return `<div class="month-summary"><strong>${Number(first.slice(5, 7))}월 납품 ${days.size}일 · 총 납품 ${fmt(monthRows.reduce((s, x) => s + Number(x.quantity), 0))}개</strong><span class="muted">요리한 날짜 기준으로 표시돼요 · 마감 및 지각 기준은 없습니다.</span></div><div class="month-grid">${["일", "월", "화", "수", "목", "금", "토"].map((w) => `<div class="weekday">${w}</div>`).join("")}${Array.from(
     { length: Math.ceil((offset + count) / 7) * 7 },
     (_, i) => {
       const d = shift(first, i - offset);
       if (d < first || d > last) return '<div class="month-blank"></div>';
-      const rs = monthRows.filter((x) => kdate(x.created_at) === d),
+      const rs = monthRows.filter((x) => cookDay(x) === d),
         old = historical("일리아나", d)?.checked,
         status = rs.length
           ? rs.every(cookReceived)
@@ -1701,7 +1717,7 @@ function cookingCalendar() {
 }
 function cookingDay(d) {
   if (!cook()) return;
-  const rs = cooking.filter((x) => kdate(x.created_at) === d);
+  const rs = cooking.filter((x) => cookDay(x) === d);
   modal(
     "요리 납품 내역 · " + d + " " + wdK(d),
     `${historical("일리아나", d)?.checked ? '<p class="notice">✓ 기존 출석표 납품 완료 · 수령 확인 처리됨 · 상세 수량은 아래 표 참고</p>' : ""}<div class="donation-summary"><div><span class="muted">총 납품량</span><strong>${fmt(rs.reduce((s, x) => s + Number(x.quantity), 0))}개</strong></div><div><span class="muted">납품 건수</span><strong>${rs.length}건</strong></div></div>${cookingTable(rs)}`,
@@ -2507,7 +2523,7 @@ function openCooking() {
   if (!cook()) return;
   modal(
     "최종 요리 납품 등록",
-    `<form id="cookingForm" class="formgrid"><div class="field wide"><label>요리 종류</label><select id="dish">${DISHES.map((d) => `<option>${d}</option>`).join("")}</select></div><div class="field wide" id="normalDish"><label>납품 수량 (개)</label><input id="dishqty" type="number" min="1" max="100000000" step="1" required></div><div class="field wide" id="miscDish" hidden><label>상세 요리 및 수량</label><div id="miscRows"></div><button type="button" id="addMisc" class="small">+ 요리 추가</button><div class="delivery-need"><span>총 납품 수량</span> <strong id="miscTotal">0개</strong></div></div><div class="field wide"><label>메모</label><textarea id="dishnote" maxlength="500" rows="3" placeholder="필요한 경우 입력"></textarea></div><div class="modal-actions wide"><button type="button" id="cancelCook">취소</button><button type="submit" class="primary">납품하기</button></div></form>`,
+    `<form id="cookingForm" class="formgrid"><div class="field wide"><label for="cookDate">요리한 날짜</label><input id="cookDate" type="date" required value="${today()}" max="${today()}"><small class="muted">오늘 납품해도 실제로 요리한 날을 골라 주세요. 기록과 달력에 이 날짜로 표시돼요.</small></div><div class="field wide"><label>요리 종류</label><select id="dish">${DISHES.map((d) => `<option>${d}</option>`).join("")}</select></div><div class="field wide" id="normalDish"><label>납품 수량 (개)</label><input id="dishqty" type="number" min="1" max="100000000" step="1" required></div><div class="field wide" id="miscDish" hidden><label>상세 요리 및 수량</label><div id="miscRows"></div><button type="button" id="addMisc" class="small">+ 요리 추가</button><div class="delivery-need"><span>총 납품 수량</span> <strong id="miscTotal">0개</strong></div></div><div class="field wide"><label>메모</label><textarea id="dishnote" maxlength="500" rows="3" placeholder="필요한 경우 입력"></textarea></div><div class="modal-actions wide"><button type="button" id="cancelCook">취소</button><button type="submit" class="primary">납품하기</button></div></form>`,
     () => {
       const getRows = () =>
         [...document.querySelectorAll(".misc-row")].map((r) => ({
@@ -2552,7 +2568,8 @@ function openCooking() {
       update();
       $("#cookingForm").onsubmit = (e) => {
         e.preventDefault();
-        const dish = $("#dish").value,
+        const cookDate = $("#cookDate").value,
+          dish = $("#dish").value,
           rows = dish === "짬" ? getRows() : [],
           quantity =
             dish === "짬"
@@ -2564,6 +2581,10 @@ function openCooking() {
           ]
             .filter(Boolean)
             .join("\n");
+        if (!/^\d{4}-\d\d-\d\d$/.test(cookDate) || cookDate > today())
+          return notify(
+            "요리한 날짜를 확인하세요. 미래 날짜는 고를 수 없어요.",
+          );
         if (
           !DISHES.includes(dish) ||
           !Number.isSafeInteger(quantity) ||
@@ -2584,6 +2605,7 @@ function openCooking() {
               dish,
               quantity,
               note,
+              cook_date: cookDate,
               actor: me.name,
               created_at: timestamp(),
               received_at: null,
@@ -2594,6 +2616,7 @@ function openCooking() {
                 p_dish: dish,
                 p_quantity: quantity,
                 p_note: note,
+                p_cook_date: cookDate,
               }),
             );
         }).finally(() => (e.submitter.disabled = false));
