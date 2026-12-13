@@ -84,6 +84,17 @@ const editor = () => me?.role === "editor",
   validLedger = () => ledger.filter((e) => !e.voided_at),
   showMembers = () => (admin() || cook() ? MEMBERS : [own()]);
 function notify(t) {
+  // 팝업(dialog)이 열려 있으면 바깥 알림은 흐린 배경 뒤에 가려지므로 팝업 안으로 옮겨요
+  const toast = $("#toast"),
+    d = $("#modal"),
+    host = d?.open ? d : document.body;
+  if (toast.parentNode !== host) host.appendChild(toast);
+  if (host === d && !d.dataset.toastBack) {
+    d.dataset.toastBack = "1";
+    d.addEventListener("close", () => {
+      if (d.contains(toast)) document.body.appendChild(toast);
+    });
+  }
   $("#toast").textContent = t;
   $("#toast").hidden = false;
   clearTimeout(toastTimer);
@@ -156,6 +167,37 @@ function seed(clean = false) {
     ];
   }
   save();
+}
+// 로그인이 만료되면 요청이 비로그인으로 가서 "permission denied"나 JWT 오류가 나요.
+const isAuthError = (e) =>
+  /permission denied|jwt|auth session missing|refresh token|not authenticated|invalid claim/i.test(
+    String(e?.message || e || ""),
+  );
+let sessionExpiredNote = "";
+async function showError(e) {
+  if (!DEMO && db && isAuthError(e)) {
+    // 로그인이 살아 있으면 진짜 권한 오류이니 그대로 보여 주고,
+    // 로그인이 풀렸으면(토큰 갱신 실패) 로그인 화면으로 보내요
+    let alive = false;
+    try {
+      const { data } = await db.auth.getSession();
+      alive = !!data?.session;
+    } catch {}
+    if (alive) {
+      notify(e?.message || String(e));
+      return;
+    }
+    try {
+      await db.auth.signOut({ scope: "local" });
+    } catch {}
+    if ($("#modal").open) $("#modal").close();
+    me = null;
+    sessionExpiredNote =
+      "로그인이 만료됐어요. 다시 로그인해 주세요. 방금 한 작업은 저장되지 않았으니 로그인 후 다시 해 주세요.";
+    render();
+    return;
+  }
+  notify(e?.message || String(e));
 }
 function unwrap(r) {
   if (r.error) throw r.error;
@@ -1208,7 +1250,7 @@ async function submitPersonal(entry, mode, expectedLeft, button) {
     render();
     showReceipt(entry, mode, expectedLeft);
   } catch (e) {
-    notify(e.message || String(e));
+    showError(e);
   } finally {
     buttons.forEach((b) => (b.disabled = false));
   }
@@ -1888,6 +1930,7 @@ function pinStatementHead(d, keepY) {
 }
 function modal(title, html, callback) {
   const d = $("#modal");
+  if (d.contains($("#toast"))) document.body.appendChild($("#toast"));
   d.classList.remove("receipt-dialog", "printing", "stmt-dialog");
   d.innerHTML = `<div class="modal-heading"><h2>${esc(title)}</h2><button class="close" id="closeModal" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>${html}`;
   if (!modalOutsideBound && d.addEventListener) {
@@ -2036,7 +2079,7 @@ async function perform(fn) {
     render();
     notify("저장되었습니다.");
   } catch (e) {
-    notify(e.message || String(e));
+    showError(e);
   }
 }
 function requireEditor() {
@@ -2175,7 +2218,7 @@ function bind() {
       render();
       notify("최신 기록을 불러왔습니다.");
     } catch (e) {
-      notify(e.message);
+      showError(e);
     }
   };
   if ($("#switch"))
@@ -2189,7 +2232,7 @@ function bind() {
   if ($("#logout"))
     $("#logout").onclick = async () => {
       try {
-        unwrap(await db.auth.signOut());
+        unwrap(await db.auth.signOut({ scope: "local" }));
         me = null;
         events = [];
         ledger = [];
@@ -2201,7 +2244,7 @@ function bind() {
         page = "overview";
         render();
       } catch (e) {
-        notify(e.message);
+        showError(e);
       }
     };
   if ($("#demoSettings"))
@@ -2320,6 +2363,11 @@ function bind() {
 function login() {
   $("#app").innerHTML =
     `<div class="login-stage"><main class="login-layout"><section class="login-brand"><div class="login-hero"><h1>HWARI<i>.</i></h1><p>매일의 납품을<br>한 곳에서 관리합니다.</p></div><small class="login-help">계정 등록 및 비밀번호 재설정은 관리자에게 문의하세요.</small></section><section class="login-content"><div class="eyebrow no-dot">MEMBER ACCESS</div><h1>로그인</h1><p class="muted">관리자가 등록한 계정으로 접속해 주세요.</p><form id="login"><div class="field"><label for="email">이메일</label><input id="email" type="email" autocomplete="username" placeholder="이메일 주소" required></div><div class="field"><label for="password">비밀번호</label><div class="password-wrap"><input id="password" type="password" autocomplete="current-password" placeholder="비밀번호" required><button type="button" id="showPassword" aria-label="비밀번호 표시">보기</button></div></div><div id="loginError" role="alert" class="login-error" hidden></div><button class="primary" type="submit">로그인</button></form></section></main></div>`;
+  if (sessionExpiredNote) {
+    $("#loginError").hidden = false;
+    $("#loginError").textContent = sessionExpiredNote;
+    sessionExpiredNote = "";
+  }
   $("#showPassword").onclick = () => {
     const p = $("#password");
     p.type = p.type === "password" ? "text" : "password";
@@ -2346,7 +2394,7 @@ function login() {
       render();
     } catch (err) {
       me = null;
-      await db.auth.signOut();
+      await db.auth.signOut({ scope: "local" });
       const el = $("#loginError");
       if (el) {
         el.hidden = false;
@@ -2375,7 +2423,7 @@ async function realProfile() {
       .maybeSingle(),
   );
   if (!p) {
-    await db.auth.signOut();
+    await db.auth.signOut({ scope: "local" });
     throw Error("등록된 계정이 아닙니다.");
   }
   me = p;
@@ -2439,7 +2487,7 @@ async function confirmRecords(ids, input) {
       input.disabled = false;
     }
     if ($("#confirmAll")) $("#confirmAll").disabled = false;
-    notify(e.message || String(e));
+    showError(e);
   }
 }
 function openLedger() {
@@ -2720,6 +2768,23 @@ function bindV4() {
         }
       }
     }, 1000);
+    if (!DEMO) {
+      db.auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT" && me) {
+          me = null;
+          if ($("#modal").open) $("#modal").close();
+          sessionExpiredNote = "로그인이 만료됐어요. 다시 로그인해 주세요.";
+          render();
+        }
+      });
+      document.addEventListener("visibilitychange", async () => {
+        if (document.hidden || !me) return;
+        try {
+          const { data } = await db.auth.getSession();
+          if (!data?.session) showError(Error("Auth session missing"));
+        } catch {}
+      });
+    }
     if (!DEMO)
       setInterval(async () => {
         if (
