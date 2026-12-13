@@ -1274,14 +1274,103 @@ async function submitPersonal(entry, mode, expectedLeft, button) {
     buttons.forEach((b) => (b.disabled = false));
   }
 }
+// 영수증 손글씨 문구. 손글씨 글꼴에는 영어 대소문자, 띄어쓰기, ! ' , . 만 들어 있어요.
+// 숫자, ?, 하트 같은 기호는 다른 글꼴로 바뀌어 보이니 쓰지 말고, "have a nice day!"보다 길지 않게 써 주세요.
+// 그래도 좁은 화면에서 넘치면 글씨가 자동으로 작아져요(fitReceiptScript).
 const RC_MSGS = [
-  "have a good day!",
+  "have a nice day!",
+  "cheer up!",
+  "cheers!",
+  "stay happy!",
+  "be happy!",
+  "keep smiling!",
+  "smile today!",
+  "hope you smile!",
+  "good luck today!",
+  "lots of luck!",
+  "you got this!",
+  "good vibes!",
+  "happy vibes!",
+  "best wishes!",
+  "wishing you joy!",
+  "brighter days!",
+  "much love!",
   "thank you!",
-  "great job!",
-  "see you tomorrow!",
-  "nice work!",
-  "well done!",
+  "thanks a lot!",
+  "enjoy your day!",
+  "have fun today!",
+  "good day to you!",
+  "take it easy!",
+  "take care!",
+  "stay well!",
+  "be well!",
+  "stay warm!",
+  "stay cozy!",
+  "rest well!",
+  "sweet dreams!",
+  "sleep tight!",
 ];
+// 사람별로 더 나오는 문구. 해당하는 사람은 절반 확률로 이 중에서 나와요.
+const FISHING_TEAM = ["김수민", "루미티", "바엘리사", "제이케이"];
+const GATHER_TEAM = ["서월", "이장", "허브링", "로로시"];
+const RC_MSGS_FOR = {
+  ...Object.fromEntries(
+    FISHING_TEAM.map((n) => [n, ["mansaegi!", "ssogari!", "dageumbari!"]]),
+  ),
+  ...Object.fromEntries(
+    GATHER_TEAM.map((n) => [n, ["mint!", "chaejip!", "haecho!", "saeal!"]]),
+  ),
+  아고야: [
+    "i love you",
+    "cheese",
+    "cheese!",
+    "with love",
+    "love, always",
+    "dear, my Ago",
+    "my dear Ago",
+    "lovely Ago",
+    "cute",
+    "so cute!",
+    "beautiful",
+    "wonderful",
+    "cat goya",
+    "goya the cat",
+    "meow, goya!",
+  ],
+};
+// 아고야 님 영수증에만 펜으로 그린 하트. 한 번에 그린 선 + 살짝 어긋난 두 번째 선
+const RC_HEART =
+  '<svg class="rc-heart" viewBox="0 0 40 36" aria-hidden="true"><path pathLength="1" d="M20.5 33.5C13 27.5 3.5 20 3.2 11.8C3 5.6 8 2.3 12.6 3.1C16.4 3.8 19 7 20.3 10.6C21.8 6.4 25 2.8 29.6 2.6C34.8 2.4 38 6.6 36.9 12.4C35.6 19.6 27.4 26.6 19.4 34.2C18.6 35 17.6 33.7 21.6 31.4"/><path class="h2" pathLength="1" d="M8 7.6C10.6 5.4 15.2 5.8 18.6 10.6M23.5 7C26.6 4.2 31.6 4.6 33.8 8.4"/></svg>';
+// 손글씨가 영수증 종이 폭을 넘으면 글씨 크기를 줄여요. 하트가 붙으면 그만큼 더 비워 둬요
+function fitReceiptScript(d) {
+  const sc = d.querySelector(".rc-script"),
+    rc = d.querySelector(".rc");
+  if (!sc || !rc) return;
+  const fit = () => {
+    sc.style.fontSize = "";
+    const fs = parseFloat(getComputedStyle(sc).fontSize) || 46,
+      room =
+        rc.clientWidth - 24 - (sc.querySelector(".rc-heart") ? fs * 1.3 : 0),
+      w = sc.offsetWidth;
+    if (w > room && room > 0)
+      sc.style.fontSize = Math.floor((fs * room) / w) + "px";
+  };
+  fit();
+  document.fonts?.load?.('700 46px "HwariScript"').then(fit, () => {});
+}
+// 손글씨 색: 채집 팀은 초록, 낚시 팀은 하늘색, 나머지(일반, 아고야)는 분홍 그대로
+function receiptInk(name) {
+  return GATHER_TEAM.includes(name)
+    ? "ink-gather"
+    : FISHING_TEAM.includes(name)
+      ? "ink-fish"
+      : "";
+}
+function receiptMsg(name) {
+  const own = RC_MSGS_FOR[name],
+    pool = own && Math.random() < 0.5 ? own : RC_MSGS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 let rcCancelBound = false;
 function showReceipt(entry, mode, expectedLeft) {
   const m = own(),
@@ -1309,12 +1398,12 @@ function showReceipt(entry, mode, expectedLeft) {
     code = String(ts)
       .padStart(13, "0")
       .replace(/^(\d{2})(\d{4})(\d{4})(\d{3})$/, "$1 $2 $3 $4"),
-    msg = RC_MSGS[Math.floor(Math.random() * RC_MSGS.length)],
+    msg = receiptMsg(m.name),
     row = (k, v) =>
       `<li><span>${k}</span><i aria-hidden="true"></i><b>${v}</b></li>`;
   modal(
     "납품 명세서",
-    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWARI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item)))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script" aria-hidden="true">${msg}</span></div></div></div><div class="rc-actions"><button type="button" class="primary" id="rcOk">확인</button></div>`,
+    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWARI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item)))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script ${receiptInk(m.name)}" aria-hidden="true">${esc(msg)}${m.name === "아고야" ? RC_HEART : ""}</span></div></div></div><div class="rc-actions"><button type="button" class="primary" id="rcOk">확인</button></div>`,
     (d) => {
       d.querySelector(".modal-heading")?.remove();
       d.setAttribute("aria-label", "납품 명세서");
@@ -1325,6 +1414,7 @@ function showReceipt(entry, mode, expectedLeft) {
           if (d.classList.contains("receipt-dialog")) e.preventDefault();
         });
       }
+      fitReceiptScript(d);
       $("#rcOk").onclick = () => d.close();
       $("#rcOk").focus({ preventScroll: true });
     },
