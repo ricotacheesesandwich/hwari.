@@ -7,6 +7,7 @@ import {
   total,
   plus,
   calculate,
+  rule,
 } from "./engine.js";
 const stagedConfirm = new Set();
 const DEMO = false,
@@ -53,11 +54,20 @@ const $ = (s) => document.querySelector(s),
     ),
   fmt = (n) => Number(n || 0).toLocaleString("ko-KR"),
   money = (n) => fmt(n) + "원",
-  list = (o) =>
+  list = (o, day) =>
     Object.entries(o || {})
       .filter(([, v]) => v > 0)
-      .map(([k, v]) => `${k} ${fmt(v)}개`)
+      .map(([k, v]) => `${lbl(k, day)} ${fmt(v)}개`)
       .join(" · ") || "없음";
+// 12/17부터 화면에 보이는 재료 이름만 바뀌어요. 저장되는 값은 그대로 민트, 만새기예요.
+const RENAME_FROM = "2026-12-17",
+  RENAME = { 민트: "해초", 만새기: "다금바리" };
+function lbl(item, day) {
+  const d = day || today();
+  return (d >= RENAME_FROM && RENAME[item]) || item;
+}
+// 그 날 적용되는 기본 할당량과 이자
+const ruleNow = (m, day) => rule(m, day || today());
 const timestamp = () =>
     sim && DEMO
       ? new Date(sim + ":00+09:00").toISOString()
@@ -335,7 +345,7 @@ function state(m, d) {
       ? [
           total(f.covered) === total(f.required) ? "pre" : "partial",
           total(f.covered) === total(f.required) ? "✓" : "◐",
-          "이월 예정 " + list(f.covered),
+          "이월 예정 " + list(f.covered, d),
         ]
       : ["future", "·", "예정"];
   }
@@ -355,7 +365,7 @@ function state(m, d) {
     ];
   }
   if (r.completed) return ["late", "✓", "지각 완료 " + r.completed];
-  if (d < today()) return ["late", "!", "기한 초과 · " + list(r.remaining)];
+  if (d < today()) return ["late", "!", "기한 초과 · " + list(r.remaining, d)];
   if (total(r.filled) > 0) return ["partial", "◐", "부분 납품"];
   return ["miss", "–", "미납품"];
 }
@@ -604,7 +614,7 @@ function logEntries(rows = active()) {
         actor: e.member,
         member: e.member,
         type: "납품 등록",
-        desc: `${e.item} ${fmt(e.quantity)}개${models[e.member]?.details[e.id]?.surplus ? " · " + (e.mode === "carry" ? "이월" : "기부") + " " + fmt(models[e.member].details[e.id].surplus) + "개" : ""}`,
+        desc: `${lbl(e.item, kdate(e.submitted_at))} ${fmt(e.quantity)}개${models[e.member]?.details[e.id]?.surplus ? " · " + (e.mode === "carry" ? "이월" : "기부") + " " + fmt(models[e.member].details[e.id].surplus) + "개" : ""}`,
       })),
     ...rows
       .filter((e) => e.confirmed_at && !e.legacy_credit)
@@ -613,7 +623,13 @@ function logEntries(rows = active()) {
         actor: e.confirmed_by || "관리자",
         member: e.member,
         type: "실물 확인",
-        desc: e.member + " " + e.item + " " + fmt(e.quantity) + "개",
+        desc:
+          e.member +
+          " " +
+          lbl(e.item, kdate(e.submitted_at)) +
+          " " +
+          fmt(e.quantity) +
+          "개",
       })),
     ...audit
       .filter((a) => admin() || cook() || a.member === me.name)
@@ -795,7 +811,7 @@ function dailyTable() {
         st = state(m, today());
       return [
         m.name,
-        list(m.base),
+        list(ruleNow(m).base),
         list(r?.remaining),
         badge(
           st[2].split(" · ")[0],
@@ -827,7 +843,7 @@ function quota(m) {
             : filled > 0
               ? '<span class="qchip part"><b aria-hidden="true">◐</b>진행 중</span>'
               : "";
-      return `<div class="quota-row ${left ? "" : "is-done"}"><div class="qtop"><strong class="qname">${k}</strong>${chip}</div><div class="qvalue"><b>${fmt(left)}</b><span>개 남음</span></div>${progress(goal ? (filled / goal) * 100 : 100)}<p>${fmt(filled)} / ${fmt(goal)}개 충당 · 기본 ${fmt(r.base[k])} · 이자 ${fmt(r.penalty[k])} · 이전 미납 ${fmt(overdue[k])} · 이월 충당 ${fmt(r.prepaid[k])}</p></div>`;
+      return `<div class="quota-row ${left ? "" : "is-done"}"><div class="qtop"><strong class="qname">${lbl(k)}</strong>${chip}</div><div class="qvalue"><b>${fmt(left)}</b><span>개 남음</span></div>${progress(goal ? (filled / goal) * 100 : 100)}<p>${fmt(filled)} / ${fmt(goal)}개 충당 · 기본 ${fmt(r.base[k])} · 이자 ${fmt(r.penalty[k])} · 이전 미납 ${fmt(overdue[k])} · 이월 충당 ${fmt(r.prepaid[k])}</p></div>`;
     })
     .join("")}</div>`;
 }
@@ -848,10 +864,10 @@ function overduePanel(m) {
           ["미납일", "기본 할당량", "발생 이자", "충당량", "남은 수량"],
           rows.map((r) => [
             r.day,
-            list(r.base),
-            list(r.penalty),
-            list(r.filled),
-            `<strong class="moneyminus">${list(r.remaining)}</strong>`,
+            list(r.base, r.day),
+            list(r.penalty, r.day),
+            list(r.filled, r.day),
+            `<strong class="moneyminus">${list(r.remaining, r.day)}</strong>`,
           ]),
         ),
       )
@@ -860,7 +876,9 @@ function overduePanel(m) {
 function deliveryItems(m, model) {
   return ITEMS.filter(
     (k) =>
-      m.base[k] || model.remaining[k] > 0 || model.rows[today()]?.penalty[k],
+      ruleNow(m).base[k] ||
+      model.remaining[k] > 0 ||
+      model.rows[today()]?.penalty[k],
   );
 }
 function monthShift(d, n) {
@@ -1017,7 +1035,8 @@ function recordsView() {
   const items = ITEMS.filter(
     (k) =>
       m.base[k] ||
-      m.penalty[k] ||
+      ruleNow(m).base[k] ||
+      ruleNow(m).penalty[k] ||
       active().some((e) => e.member === m.name && e.item === k),
   );
   const opt = (v, t, sel) =>
@@ -1033,7 +1052,7 @@ function recordsView() {
       )
       .join(
         "",
-      )}</div><div class="history-fields"><div class="field"><label for="hFrom">시작 날짜</label><input id="hFrom" type="date" value="${f.from}"></div><div class="field"><label for="hTo">종료 날짜</label><input id="hTo" type="date" value="${f.to}"></div><div class="field"><label for="hItem">재료</label><select id="hItem">${opt("", "전체", f.item)}${items.map((k) => opt(k, k, f.item)).join("")}</select></div><div class="field"><label for="hStatus">실물 확인</label><select id="hStatus">${opt("", "전체", f.status)}${opt("done", "확인 완료", f.status)}${opt("wait", "확인 대기", f.status)}</select></div><div class="field"><label for="hSurplus">초과분</label><select id="hSurplus">${opt("", "전체", f.surplus)}${opt("carry", "이월", f.surplus)}${opt("donate", "기부", f.surplus)}${opt("none", "초과 없음", f.surplus)}</select></div><button type="button" class="ghost history-reset" id="hReset">초기화</button></div></div><div id="historyBody" aria-live="polite">${historyBody(m)}</div>`,
+      )}</div><div class="history-fields"><div class="field"><label for="hFrom">시작 날짜</label><input id="hFrom" type="date" value="${f.from}"></div><div class="field"><label for="hTo">종료 날짜</label><input id="hTo" type="date" value="${f.to}"></div><div class="field"><label for="hItem">재료</label><select id="hItem">${opt("", "전체", f.item)}${items.map((k) => opt(k, lbl(k), f.item)).join("")}</select></div><div class="field"><label for="hStatus">실물 확인</label><select id="hStatus">${opt("", "전체", f.status)}${opt("done", "확인 완료", f.status)}${opt("wait", "확인 대기", f.status)}</select></div><div class="field"><label for="hSurplus">초과분</label><select id="hSurplus">${opt("", "전체", f.surplus)}${opt("carry", "이월", f.surplus)}${opt("donate", "기부", f.surplus)}${opt("none", "초과 없음", f.surplus)}</select></div><button type="button" class="ghost history-reset" id="hReset">초기화</button></div></div><div id="historyBody" aria-live="polite">${historyBody(m)}</div>`,
     '<button type="button" class="history-open" data-nav="overview">← 나의 납품</button>',
   );
 }
@@ -1106,7 +1125,7 @@ function openDelivery(initial = {}) {
   const pick = items.includes(initial.item) ? initial.item : items[0];
   modal(
     "납품하기",
-    `<form id="submitDelivery" class="delivery-form"><fieldset class="item-pick"><legend>납품할 재료</legend><div class="item-chips">${items.map((k) => `<label class="item-chip"><input type="radio" name="itemPick" value="${k}" ${k === pick ? "checked" : ""}><span>${k}</span></label>`).join("")}</div><select id="item" hidden aria-hidden="true" tabindex="-1">${items.map((k) => `<option ${k === pick ? "selected" : ""}>${k}</option>`).join("")}</select></fieldset><div id="deliveryNeed" class="need-card"></div><div class="qty-field"><label for="qty">실제 납품 수량</label><div class="qty-input"><input id="qty" type="number" inputmode="numeric" min="1" max="100000000" step="1" required placeholder="0" value="${initial.quantity || ""}"><span aria-hidden="true">개</span></div><div class="qty-quick" role="group" aria-label="수량 빠르게 넣기"><button type="button" class="chip" data-fill="left">남은 만큼</button><button type="button" class="chip" data-add="100">+100</button><button type="button" class="chip" data-add="1000">+1,000</button></div></div><div id="deliveryPreview" class="delivery-preview" aria-live="polite"></div><div class="sheet-actions"><button type="button" id="cancelDelivery" class="ghost">취소</button><button class="primary" type="submit">납품하기</button></div></form>`,
+    `<form id="submitDelivery" class="delivery-form"><fieldset class="item-pick"><legend>납품할 재료</legend><div class="item-chips">${items.map((k) => `<label class="item-chip"><input type="radio" name="itemPick" value="${k}" ${k === pick ? "checked" : ""}><span>${lbl(k)}</span></label>`).join("")}</div><select id="item" hidden aria-hidden="true" tabindex="-1">${items.map((k) => `<option ${k === pick ? "selected" : ""}>${k}</option>`).join("")}</select></fieldset><div id="deliveryNeed" class="need-card"></div><div class="qty-field"><label for="qty">실제 납품 수량</label><div class="qty-input"><input id="qty" type="number" inputmode="numeric" min="1" max="100000000" step="1" required placeholder="0" value="${initial.quantity || ""}"><span aria-hidden="true">개</span></div><div class="qty-quick" role="group" aria-label="수량 빠르게 넣기"><button type="button" class="chip" data-fill="left">남은 만큼</button><button type="button" class="chip" data-add="100">+100</button><button type="button" class="chip" data-add="1000">+1,000</button></div></div><div id="deliveryPreview" class="delivery-preview" aria-live="polite"></div><div class="sheet-actions"><button type="button" id="cancelDelivery" class="ghost">취소</button><button class="primary" type="submit">납품하기</button></div></form>`,
     () => {
       $("#modal").classList.add("delivery-dialog");
       $("#modal").querySelector(".modal-heading .close")?.remove();
@@ -1188,7 +1207,7 @@ function openDelivery(initial = {}) {
 function overDialog(entry, left, over) {
   modal(
     "초과 납품 수량 확인",
-    `<div class="over-alert"><span class="over-icon" aria-hidden="true">+</span><div><strong>현재 납품된 수량이 더 많습니다.</strong><p>입력한 ${entry.item} ${fmt(entry.quantity)}개 중 ${fmt(Math.min(left, entry.quantity))}개는 할당량에 충당되고, ${fmt(over)}개가 초과됩니다.</p></div></div><div class="choice-grid"><button id="chooseCarry" class="choice"><span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 7l5 5-5 5M20 5v14"/></svg></span><strong>다음 날로 이월</strong><span>초과 ${fmt(over)}개를 같은 재료의 다음 납품일에 순차 충당합니다.</span></button><button id="chooseDonate" class="choice"><span class="choice-icon gift" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></span><strong>기부하기</strong><span>초과 ${fmt(over)}개를 기부로 기록하고 다음 날 할당량은 유지합니다.</span></button></div><div class="sheet-actions"><button id="backDelivery" class="ghost">수량 다시 수정</button></div>`,
+    `<div class="over-alert"><span class="over-icon" aria-hidden="true">+</span><div><strong>현재 납품된 수량이 더 많습니다.</strong><p>입력한 ${lbl(entry.item)} ${fmt(entry.quantity)}개 중 ${fmt(Math.min(left, entry.quantity))}개는 할당량에 충당되고, ${fmt(over)}개가 초과됩니다.</p></div></div><div class="choice-grid"><button id="chooseCarry" class="choice"><span class="choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 7l5 5-5 5M20 5v14"/></svg></span><strong>다음 날로 이월</strong><span>초과 ${fmt(over)}개를 같은 재료의 다음 납품일에 순차 충당합니다.</span></button><button id="chooseDonate" class="choice"><span class="choice-icon gift" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></span><strong>기부하기</strong><span>초과 ${fmt(over)}개를 기부로 기록하고 다음 날 할당량은 유지합니다.</span></button></div><div class="sheet-actions"><button id="backDelivery" class="ghost">수량 다시 수정</button></div>`,
     () => {
       $("#chooseCarry").onclick = (e) =>
         submitPersonal(entry, "carry", left, e.currentTarget);
@@ -1295,7 +1314,7 @@ function showReceipt(entry, mode, expectedLeft) {
       `<li><span>${k}</span><i aria-hidden="true"></i><b>${v}</b></li>`;
   modal(
     "납품 명세서",
-    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWARI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(entry.item))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script" aria-hidden="true">${msg}</span></div></div></div><div class="rc-actions"><button type="button" class="primary" id="rcOk">확인</button></div>`,
+    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWARI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item)))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script" aria-hidden="true">${msg}</span></div></div></div><div class="rc-actions"><button type="button" class="primary" id="rcOk">확인</button></div>`,
     (d) => {
       d.querySelector(".modal-heading")?.remove();
       d.setAttribute("aria-label", "납품 명세서");
@@ -1331,7 +1350,7 @@ function donationChart(model) {
         " " +
         (vs[i]
           ? Object.entries(byDay[i])
-              .map(([k, v]) => k + " " + fmt(v) + "개")
+              .map(([k, v]) => lbl(k, d) + " " + fmt(v) + "개")
               .join(" ")
           : "0개"),
     )
@@ -1339,7 +1358,7 @@ function donationChart(model) {
     .map((d, i) => {
       const tip = vs[i]
         ? Object.entries(byDay[i])
-            .map(([k, v]) => k + " " + fmt(v) + "개")
+            .map(([k, v]) => lbl(k, d) + " " + fmt(v) + "개")
             .join(" · ")
         : "기부 없음";
       return `<div class="col" tabindex="0" data-tip="${esc(d.slice(5) + " · " + tip)}"><strong>${fmt(vs[i])}</strong><div class="bararea"><div class="bar" style="height:${(vs[i] / max) * 100}%"></div></div>${d.slice(5)}</div>`;
@@ -1388,7 +1407,7 @@ function recordTable(rows) {
             e.legacy_credit
               ? kdate(e.submitted_at) + " · 기존 표 (시각 미상)"
               : dt(e.submitted_at),
-            esc(e.item),
+            esc(lbl(e.item, kdate(e.submitted_at))),
             fmt(e.quantity) + "개" + (e.legacy_credit ? " (할당 환산)" : ""),
             d?.surplus
               ? badge(
@@ -2016,7 +2035,7 @@ function detail(name, day) {
     content = `<article class="receipt"><div class="receipt-head"><div><div class="eyebrow">HWARI / DAILY STATEMENT</div><h3>하루 납품 내역서</h3><p>${esc(name)} · ${day}</p></div><div class="receipt-status">${badge(st[2].split(" · ")[0], done ? "ok" : st[0] === "late" ? "late" : "warn")}${canConfirm() && rows.some(pending) ? '<button class="small" id="confirmAll">미확인 모두 체크</button>' : ""}</div></div><div class="receipt-stats"><div><span>총 필요량</span><strong>${fmt(total(r.required))}개</strong></div><div><span>충당 수량</span><strong>${fmt(total(r.filled))}개</strong></div><div><span>남은 수량</span><strong class="${done ? "moneyplus" : "moneyminus"}">${fmt(total(r.remaining))}개</strong></div></div><div class="receipt-progress">${progress(total(r.required) ? (total(r.filled) / total(r.required)) * 100 : 100)}</div><h4>01. 재료별 할당 및 충당 내역</h4>${table(
       ["재료", "기본", "이자", "필요", "납품 충당", "이월 충당", "잔여"],
       materialKeys.map((k) => [
-        k,
+        lbl(k, day),
         cell(r.base[k]),
         cell(r.penalty[k]),
         `<strong>${cell(r.required[k])}</strong>`,
@@ -2027,7 +2046,7 @@ function detail(name, day) {
     )}<div class="receipt-pairs"><div><span>기한 내 완료</span><strong>${r.onTime ? "완료" : day === today() ? "진행 중" : "미완료"}</strong></div><div><span>최종 충족일</span><strong>${r.completed || "–"}</strong></div></div><h4>02. 당일 납품 및 초과분</h4>${rows.some((e) => e.legacy_credit) ? '<p class="muted">기존 표 체크를 기본 할당량으로 환산한 크레딧을 포함합니다. 실제 납품량과 시각은 이전되지 않았습니다.</p>' : ""}${table(
       ["재료", "등록·환산 수량", "★ 기부", "다음 날 이월"],
       materialKeys.map((k) => [
-        k,
+        lbl(k, day),
         cell(r.submitted[k]),
         cell(r.donated[k]),
         cell(r.carried[k]),
@@ -2037,12 +2056,22 @@ function detail(name, day) {
     content = `<article class="receipt"><h3>예정 납품 내역서</h3><p class="muted">미래 예상치이며 추가 미납이나 납품에 따라 변경됩니다.</p>${table(
       ["재료", "예상 할당량", "이월 예정", "남은 수량"],
       Object.entries(f.required).map(([k, v]) => [
-        k,
+        lbl(k, day),
         fmt(v),
         fmt(f.covered[k]),
         fmt(v - (f.covered[k] || 0)),
       ]),
     )}</article>`;
+    // 이 날을 미리 채우는 이월 기록. 관리자는 여기서 바로 정정·취소할 수 있어요
+    const carrySources = active().filter(
+      (e) =>
+        e.member === name &&
+        e.mode === "carry" &&
+        !e.legacy_credit &&
+        model.details[e.id]?.surplus > 0,
+    );
+    if (total(f.covered) > 0 && carrySources.length)
+      content += `<div class="receipt-log-head"><h3>이월 기록</h3></div><p class="muted" style="margin:-4px 0 10px">이 날은 아래 기록의 초과분으로 미리 채워져 있어요.${editor() ? " 잘못 들어간 날이 있으면 정정으로 수량을 줄이거나 취소하세요. 줄인 만큼 뒤쪽 날짜부터 빠져요." : ""}</p>${recordTable(carrySources)}`;
   } else content = '<p class="empty">운영 시작 전 또는 예측 범위 밖입니다.</p>';
   const keepY = $("#modal").open
     ? $("#modal").querySelector(".stmt-body")?.scrollTop || 0
@@ -2124,7 +2153,7 @@ function bindRecords() {
         if ($("#modal").open) $("#modal").close();
         modal(
           "납품 기록 정정",
-          `<form id="editForm" class="formgrid"><div class="field"><label>수량</label><input id="eqty" type="number" min="1" max="100000000" required value="${e.quantity}"></div><div class="field"><label>초과분</label><select id="emode"><option value="carry" ${e.mode === "carry" ? "selected" : ""}>이월</option><option value="donate" ${e.mode === "donate" ? "selected" : ""}>기부</option></select></div><div class="field wide"><label>정정 사유 (필수)</label><input id="reason" required maxlength="300"></div><button class="primary">정정 저장</button></form>`,
+          `<p class="muted" style="margin:-6px 0 14px">${esc(e.member)} · ${esc(lbl(e.item, kdate(e.submitted_at)))} ${fmt(e.quantity)}개 · ${kdate(e.submitted_at)} 등록. 수량을 줄이면 이월된 날짜가 뒤에서부터 빠지고, 실물 확인은 다시 해야 해요.</p><form id="editForm" class="formgrid"><div class="field"><label>수량</label><input id="eqty" type="number" min="1" max="100000000" required value="${e.quantity}"></div><div class="field"><label>초과분</label><select id="emode"><option value="carry" ${e.mode === "carry" ? "selected" : ""}>이월</option><option value="donate" ${e.mode === "donate" ? "selected" : ""}>기부</option></select></div><div class="field wide"><label>정정 사유 (필수)</label><input id="reason" required maxlength="300"></div><button class="primary">정정 저장</button></form>`,
           () =>
             ($("#editForm").onsubmit = (ev) => {
               ev.preventDefault();
