@@ -6855,6 +6855,11 @@ body.mode-anim .mode-switch .ms-label svg {
     color 0.5s ease !important;
 }
 
+/* 가계부 위쪽 네 칸 숫자는 각자 테마 색 */
+.ledger-metrics .metric .num .lg-theme {
+  color: var(--main-deep);
+}
+
 /* ===== 루미티 다크 모드: 사이드바 아래 버튼으로 켜고 꺼요 (body[data-mode="dark"]) ===== */
 html:has(body[data-mode="dark"]) {
   background: #17161a;

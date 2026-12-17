@@ -1631,7 +1631,7 @@ function recordTable(rows) {
 }
 
 function ledgerMetrics(t, prefix = "", balance = t.income - t.expense) {
-  return `<div class="metrics ledger-metrics">${metric(prefix + "추가수익", `<span class="lg-extra">${money(t.extra)}</span>`, "")}${metric(prefix + "전체수익", `<span class="lg-income">${money(t.income)}</span>`, "")}${metric(prefix + "총 지출", `<span class="lg-expense">${money(t.expense)}</span>`, "")}${metric("현재 잔액", `<span class="${balance < 0 ? "lg-expense" : "lg-income"}">${money(balance)}</span>`, "")}</div>`;
+  return `<div class="metrics ledger-metrics">${metric(prefix + "추가수익", `<span class="lg-theme">${money(t.extra)}</span>`, "")}${metric(prefix + "전체수익", `<span class="lg-theme">${money(t.income)}</span>`, "")}${metric(prefix + "총 지출", `<span class="lg-theme">${money(t.expense)}</span>`, "")}${metric("현재 잔액", `<span class="${balance < 0 ? "lg-theme" : "lg-theme"}">${money(balance)}</span>`, "")}</div>`;
 }
 function ledgerView() {
   const all = validLedger();
