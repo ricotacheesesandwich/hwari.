@@ -15,6 +15,11 @@ import { calcView, bindCalc } from "./calc.js";
 const PROFIT_USERS = ["일리아나"];
 // 계산기 메뉴는 이 계정들에게 보여요
 const CALC_USERS = ["일리아나", "로로"];
+// 다크 모드 전환 버튼은 이 계정들에게 보여요. 고른 모드는 이 브라우저에 기억해요
+const DARK_USERS = ["루미티"];
+const MODE_KEY = "hwali-mode";
+const darkOn = () =>
+  DARK_USERS.includes(me?.name) && localStorage.getItem(MODE_KEY) === "dark";
 const stagedConfirm = new Set();
 const DEMO = false,
   KEY = "hwari-v2-demo-1";
@@ -1435,7 +1440,7 @@ function showReceipt(entry, mode, expectedLeft) {
       `<li><span>${k}</span><i aria-hidden="true"></i><b>${v}</b></li>`;
   modal(
     "납품 명세서",
-    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWARL<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item)))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script ${receiptInk(m.name)}" aria-hidden="true">${esc(msg)}${m.name === "아고" ? RC_HEART : ""}</span></div></div></div><div class="rc-actions"><button type="button" class="primary" id="rcOk">확인</button></div>`,
+    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWALI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item)))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script ${receiptInk(m.name)}" aria-hidden="true">${esc(msg)}${m.name === "아고" ? RC_HEART : ""}</span></div></div></div><div class="rc-actions"><button type="button" class="primary" id="rcOk">확인</button></div>`,
     (d) => {
       d.querySelector(".modal-heading")?.remove();
       d.setAttribute("aria-label", "납품 명세서");
@@ -1969,6 +1974,7 @@ function render() {
     : me?.name === "로로"
       ? "green"
       : "base";
+  document.body.dataset.mode = darkOn() ? "dark" : "light";
   if (!me) return login();
   recompute();
   const nav = admin()
@@ -2016,7 +2022,7 @@ function render() {
         ? esc(me.name) + "님의 오늘 할당량"
         : title;
   $("#app").innerHTML =
-    `<div class="shell"><aside class="side"><div class="brand"><b>HWARL<i>.</i></b><small>DELIVERY STUDIO</small></div><nav class="nav" aria-label="메뉴"><span class="nav-ind" aria-hidden="true"></span>${nav.map(([p, n]) => `<button class="${page === p ? "active" : ""}" data-nav="${p}" ${page === p ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${icons[p]}</svg><span>${n}</span></button>`).join("")}</nav><div class="sidefoot"><div class="who"><strong>${esc(me.name)}</strong><small>${editor() ? "편집 관리자" : admin() ? "조회 전용 관리자" : cook() ? "요리 담당자" : "일반 납품자"}</small></div>${DEMO ? `<select id="switch" aria-label="체험 계정 전환">${ACCOUNTS.map((a) => `<option ${a.name === me.name ? "selected" : ""}>${a.name}</option>`).join("")}</select><button id="demoSettings">체험 설정</button>` : '<button id="logout" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H6a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 6 19h4M14 8l4 4-4 4M18 12H9"/></svg>로그아웃</button>'}</div></aside><main class="main"><header class="top"><div><div class="eyebrow">${dateLabel(today())} · ${roleText}</div><h1>${heading}</h1></div><div class="actions">${DEMO ? badge("DEMO · 예시 데이터") : ""}<button id="refresh" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4.5V9h-4.5"/></svg>새로고침</button></div></header>${DEMO ? '<div class="notice">체험 모드 · 브라우저에만 저장됩니다. 기존 엑셀 기록은 이전되지 않았습니다.</div>' : ""}${content}</main></div>`;
+    `<div class="shell"><aside class="side"><div class="brand"><b>HWALI<i>.</i></b><small>DELIVERY STUDIO</small></div><nav class="nav" aria-label="메뉴"><span class="nav-ind" aria-hidden="true"></span>${nav.map(([p, n]) => `<button class="${page === p ? "active" : ""}" data-nav="${p}" ${page === p ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${icons[p]}</svg><span>${n}</span></button>`).join("")}</nav><div class="sidefoot">${DARK_USERS.includes(me.name) ? `<button type="button" id="modeToggle" class="mode-switch" role="switch" aria-checked="${darkOn()}"><span class="ms-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>다크 모드</span><span class="ms-track" aria-hidden="true"><span class="ms-knob"></span></span></button>` : ""}<div class="who"><strong>${esc(me.name)}</strong><small>${editor() ? "편집 관리자" : admin() ? "조회 전용 관리자" : cook() ? "요리 담당자" : "일반 납품자"}</small></div>${DEMO ? `<select id="switch" aria-label="체험 계정 전환">${ACCOUNTS.map((a) => `<option ${a.name === me.name ? "selected" : ""}>${a.name}</option>`).join("")}</select><button id="demoSettings">체험 설정</button>` : '<button id="logout" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H6a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 6 19h4M14 8l4 4-4 4M18 12H9"/></svg>로그아웃</button>'}</div></aside><main class="main"><header class="top"><div><div class="eyebrow">${dateLabel(today())} · ${roleText}</div><h1>${heading}</h1></div><div class="actions">${DEMO ? badge("DEMO · 예시 데이터") : ""}<button id="refresh" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4.5V9h-4.5"/></svg>새로고침</button></div></header>${DEMO ? '<div class="notice">체험 모드 · 브라우저에만 저장됩니다. 기존 엑셀 기록은 이전되지 않았습니다.</div>' : ""}${content}</main></div>`;
   bind();
   countdown();
   armStamp();
@@ -2163,7 +2169,7 @@ function detail(name, day) {
         model.details[e.id]?.applied.some((a) => a.day === day) &&
         kdate(e.submitted_at) !== day,
     );
-    content = `<article class="receipt"><div class="receipt-head"><div><div class="eyebrow">HWARL / DAILY STATEMENT</div><h3>하루 납품 내역서</h3><p>${esc(name)} · ${day}</p></div><div class="receipt-status">${badge(st[2].split(" · ")[0], done && st[0] !== "carry" ? "ok" : st[0] === "late" ? "late" : "warn")}${canConfirm() && rows.some(pending) ? '<button class="small" id="confirmAll">미확인 모두 체크</button>' : ""}</div></div><div class="receipt-stats"><div><span>총 필요량</span><strong>${fmt(total(r.required))}개</strong></div><div><span>충당 수량</span><strong>${fmt(total(r.filled))}개</strong></div><div><span>남은 수량</span><strong class="${done ? "moneyplus" : "moneyminus"}">${fmt(total(r.remaining))}개</strong></div></div><div class="receipt-progress">${progress(total(r.required) ? (total(r.filled) / total(r.required)) * 100 : 100)}</div><h4>01. 재료별 할당 및 충당 내역</h4>${table(
+    content = `<article class="receipt"><div class="receipt-head"><div><div class="eyebrow">HWALI / DAILY STATEMENT</div><h3>하루 납품 내역서</h3><p>${esc(name)} · ${day}</p></div><div class="receipt-status">${badge(st[2].split(" · ")[0], done && st[0] !== "carry" ? "ok" : st[0] === "late" ? "late" : "warn")}${canConfirm() && rows.some(pending) ? '<button class="small" id="confirmAll">미확인 모두 체크</button>' : ""}</div></div><div class="receipt-stats"><div><span>총 필요량</span><strong>${fmt(total(r.required))}개</strong></div><div><span>충당 수량</span><strong>${fmt(total(r.filled))}개</strong></div><div><span>남은 수량</span><strong class="${done ? "moneyplus" : "moneyminus"}">${fmt(total(r.remaining))}개</strong></div></div><div class="receipt-progress">${progress(total(r.required) ? (total(r.filled) / total(r.required)) * 100 : 100)}</div><h4>01. 재료별 할당 및 충당 내역</h4>${table(
       ["재료", "기본", "이자", "필요", "납품 충당", "이월 충당", "잔여"],
       materialKeys.map((k) => [
         lbl(k, day),
@@ -2392,6 +2398,11 @@ function bind() {
       personalMonth = today().slice(0, 7) + "-01";
       render();
     };
+  if ($("#modeToggle"))
+    $("#modeToggle").onclick = () => {
+      localStorage.setItem(MODE_KEY, darkOn() ? "light" : "dark");
+      render();
+    };
   if ($("#logout"))
     $("#logout").onclick = async () => {
       try {
@@ -2525,7 +2536,7 @@ function bind() {
 }
 function login() {
   $("#app").innerHTML =
-    `<div class="login-stage"><main class="login-layout"><section class="login-brand"><div class="login-hero"><h1>HWARL<i>.</i></h1><p>매일의 납품을<br>한 곳에서 관리합니다.</p></div><small class="login-help">계정 등록 및 비밀번호 재설정은 관리자에게 문의하세요.</small></section><section class="login-content"><div class="eyebrow no-dot">MEMBER ACCESS</div><h1>로그인</h1><p class="muted">관리자가 등록한 계정으로 접속해 주세요.</p><form id="login"><div class="field"><label for="email">이메일</label><input id="email" type="email" autocomplete="username" placeholder="이메일 주소" required></div><div class="field"><label for="password">비밀번호</label><div class="password-wrap"><input id="password" type="password" autocomplete="current-password" placeholder="비밀번호" required><button type="button" id="showPassword" aria-label="비밀번호 표시">보기</button></div></div><div id="loginError" role="alert" class="login-error" hidden></div><button class="primary" type="submit">로그인</button></form></section></main></div>`;
+    `<div class="login-stage"><main class="login-layout"><section class="login-brand"><div class="login-hero"><h1>HWALI<i>.</i></h1><p>매일의 납품을<br>한 곳에서 관리합니다.</p></div><small class="login-help">계정 등록 및 비밀번호 재설정은 관리자에게 문의하세요.</small></section><section class="login-content"><div class="eyebrow no-dot">MEMBER ACCESS</div><h1>로그인</h1><p class="muted">관리자가 등록한 계정으로 접속해 주세요.</p><form id="login"><div class="field"><label for="email">이메일</label><input id="email" type="email" autocomplete="username" placeholder="이메일 주소" required></div><div class="field"><label for="password">비밀번호</label><div class="password-wrap"><input id="password" type="password" autocomplete="current-password" placeholder="비밀번호" required><button type="button" id="showPassword" aria-label="비밀번호 표시">보기</button></div></div><div id="loginError" role="alert" class="login-error" hidden></div><button class="primary" type="submit">로그인</button></form></section></main></div>`;
   if (sessionExpiredNote) {
     $("#loginError").hidden = false;
     $("#loginError").textContent = sessionExpiredNote;
@@ -2963,7 +2974,7 @@ function bindV4() {
         CONFIG.key.includes("YOUR_")
       ) {
         $("#app").innerHTML =
-          '<section class="panel login"><div class="eyebrow">HWARL / SETUP</div><h1>연결 설정 필요</h1><p>config.js에 Supabase 프로젝트 URL과 publishable key를 입력한 후 새로고침하세요.</p></section>';
+          '<section class="panel login"><div class="eyebrow">HWALI / SETUP</div><h1>연결 설정 필요</h1><p>config.js에 Supabase 프로젝트 URL과 publishable key를 입력한 후 새로고침하세요.</p></section>';
         return;
       }
       const { createClient } =

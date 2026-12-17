@@ -1,6 +1,6 @@
 @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.css");
 
-/* HWARL · 파스텔 핑크(메인) + 세이지 그린(보조) + 노랑(포인트) + 흰 배경
+/* HWALI · 파스텔 핑크(메인) + 세이지 그린(보조) + 노랑(포인트) + 흰 배경
    핑크: 납품하기, 진행 중, 진행 막대.  세이지: 완료.  노랑: 오늘 표시, 모래, 작은 강조 점.
    채운 색 위 글자는 진한 잉크색으로 써서 파스텔에서도 잘 읽히게 합니다.
    상태는 색만이 아니라 채움·테두리·점선과 ✓ ◐ ! – 기호로도 구분합니다.
@@ -6118,4 +6118,406 @@ body[data-palette="green"]
   > td:nth-child(n),
 body[data-palette="green"] .ledger-cal-grid .ledger-day:hover {
   background: #e2f2e7;
+}
+
+/* 루미티 다크 모드 토글: 사이드바 아래, 이름 위 */
+.sidefoot .mode-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 22px;
+}
+.sidefoot .mode-switch:hover {
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+.mode-switch .ms-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.mode-switch svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  margin: 0;
+}
+.mode-switch .ms-track {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--gray-3, #d9d8de);
+  transition: background 0.2s;
+}
+.mode-switch .ms-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px #0003;
+  transition: transform 0.2s;
+}
+.mode-switch[aria-checked="true"] .ms-track {
+  background: var(--main);
+}
+.mode-switch[aria-checked="true"] .ms-knob {
+  transform: translateX(16px);
+}
+@media (max-width: 720px) {
+  .sidefoot .mode-switch {
+    width: auto;
+    max-width: none;
+    padding: 4px 8px;
+    border: 0;
+    background: transparent;
+    margin-bottom: 0;
+  }
+  .mode-switch .ms-label svg {
+    display: none;
+  }
+}
+
+/* ===== 루미티 다크 모드: 사이드바 아래 버튼으로 켜고 꺼요 (body[data-mode="dark"]) ===== */
+html:has(body[data-mode="dark"]) {
+  background: #17161a;
+  color-scheme: dark;
+}
+html body[data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #17161a;
+  --surface: #17161a;
+  --canvas: #19181c;
+  --main: #e8638a;
+  --main-2: #8f4a60;
+  --main-deep: #cf5a80;
+  --main-soft: #4a2a36;
+  --main-tint: #2a1d23;
+  --main-tint-2: #221a1e;
+  --done: #7fae6f;
+  --done-deep: #a8d394;
+  --done-mid: #7fae6f;
+  --done-soft: #2b3a26;
+  --done-tint: #1f2a1c;
+  --point: #e9c54a;
+  --point-deep-fill: #d9a91f;
+  --point-soft: #3a321b;
+  --point-deep: #f0d27a;
+  --carry: #d9b93f;
+  --carry-deep: #f0d27a;
+  --carry-soft: #3a331b;
+  --gray-0: #19181c;
+  --gray-1: #232228;
+  --gray-2: #2c2b31;
+  --gray-3: #3b3a41;
+  --gray-4: #5c5a63;
+  --line: #2c2b31;
+  --line-2: #393840;
+  --track: #2a2930;
+  --ink: #ecebef;
+  --ink-2: #cbc9d0;
+  --muted: #9d9aa4;
+  --faint: #6a6870;
+  --plus: #a8d394;
+  --minus: #f08aa6;
+  --pk-50: #221a1e;
+  --pk-100: #2e1f26;
+  --pk-200: #44293a;
+  --pk-300: #5c3345;
+  --pk-ink: #f4a3b6;
+  --hover-row: #2e2229;
+  --paper: #fbfaf6;
+  --shadow-soft: 0 1px 2px #0006, 0 10px 28px -16px #000c;
+  background: var(--bg);
+  color: var(--ink);
+}
+/* 영수증 종이는 다크 모드에서도 밝은 종이 그대로 */
+body[data-mode="dark"] .rc {
+  --ink: #1c1b1f;
+  --ink-2: #46444c;
+  --muted: #74727a;
+  --faint: #b5b3ba;
+  --line: #e4e2dc;
+  --line-2: #d9d7d0;
+  color: var(--ink);
+}
+body[data-mode="dark"] input,
+body[data-mode="dark"] select,
+body[data-mode="dark"] textarea {
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+body[data-mode="dark"] input::placeholder,
+body[data-mode="dark"] textarea::placeholder {
+  color: var(--faint);
+}
+body[data-mode="dark"] dialog::backdrop {
+  background: #000a;
+}
+body[data-mode="dark"] .hg-glass {
+  fill: #ffffff10;
+}
+@media (max-width: 720px) {
+  body[data-mode="dark"] .nav {
+    background: #17161af5;
+    border-color: var(--line);
+  }
+}
+:where(body[data-mode="dark"]) button,
+:where(body[data-mode="dark"]) input,
+:where(body[data-mode="dark"]) select,
+:where(body[data-mode="dark"]) textarea {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .sidefoot button {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .qchip.late {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .tablewrap {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .badge.late {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .calendar td:first-child {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .cell.pre button {
+  color: var(--bg);
+}
+@media (min-width: 721px) {
+  :where(body[data-mode="dark"]) .calendar tr:not(.sumrow) > :nth-child(3),
+  :where(body[data-mode="dark"]) .calendar tr:not(.sumrow) > :nth-child(4) {
+    background: var(--surface);
+  }
+}
+:where(body[data-mode="dark"]) .month-day {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .month-grid:not(.dot-cal) .month-day.wait {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .dot-cal .wait .day-top strong {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .dot-cal .pre .day-top strong {
+  color: var(--bg);
+}
+:where(body[data-mode="dark"]) .dot-cal .miss .day-top strong {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .dot-legend .wait i {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .dot-legend .pre i {
+  color: var(--bg);
+}
+:where(body[data-mode="dark"]) .dot-legend .miss i {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .legend:not(.dot-legend) .cal-key.wait {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) dialog {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .modal-heading {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .receipt-stats > div {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .ledger-day.has-transactions {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .login-layout {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .login-error {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .toast {
+  color: var(--bg);
+}
+:where(body[data-mode="dark"]) .history-open {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .chip {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .chip:hover {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .history-fields input,
+:where(body[data-mode="dark"]) .history-fields select {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .item-chip span {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .need-card.is-done {
+  background: linear-gradient(135deg, var(--done-tint) 0%, var(--surface) 75%);
+}
+:where(body[data-mode="dark"]) .need-tags span {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .choice {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .cell.partial button,
+:where(body[data-mode="dark"]) .dot-cal .partial .day-top strong,
+:where(body[data-mode="dark"]) .dot-legend .partial i {
+  background: linear-gradient(90deg, var(--part) 50%, var(--surface) 50%);
+}
+:where(body[data-mode="dark"]) .badge.warn {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .chip.on {
+  color: var(--bg);
+}
+:where(body[data-mode="dark"]) .delivery-preview {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .pager button {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .pager button.on {
+  color: var(--bg);
+}
+@media (max-width: 720px) {
+  :where(body[data-mode="dark"]) .calendar tr:not(.sumrow) > :nth-child(2) {
+    background: var(--surface);
+  }
+}
+:where(body[data-mode="dark"]) .cell.wait button {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .cell.late-done button {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .cell.pre button {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .cal-legend .ck.wait i {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .cal-legend .ck.late-done i {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .cal-legend .ck.partial i {
+  background: linear-gradient(90deg, var(--part) 50%, var(--surface) 50%);
+}
+:where(body[data-mode="dark"]) .cal-legend .ck.pre i {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .dot-cal .late-done .day-top strong {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .dot-legend .late-done i {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .side {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .sidefoot select,
+:where(body[data-mode="dark"]) .sidefoot button:not(.ghost) {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .tablewrap tbody tr > td {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .tablewrap tbody tr:hover > td {
+  background: var(--hover-row);
+}
+:where(body[data-mode="dark"])
+  .calendar
+  tbody
+  tr:not(.sumrow)
+  > td:nth-child(n) {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"])
+  .calendar
+  tbody
+  tr:not(.sumrow):hover
+  > td:nth-child(n) {
+  background: var(--hover-row);
+}
+:where(body[data-mode="dark"]) .ledger-metrics .metric:nth-child(n) {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .gift-chart .col::after {
+  color: var(--bg);
+}
+@media (max-width: 720px) {
+  :where(body[data-mode="dark"]) .tablewrap.stackable tbody tr {
+    background: var(--surface);
+  }
+}
+@media (max-width: 720px) {
+  :where(body[data-mode="dark"]) .tablewrap.stackable tbody tr > td {
+    background: var(--surface);
+  }
+}
+@media (max-width: 720px) {
+  :where(body[data-mode="dark"]) .tablewrap.stackable tbody tr:hover > td {
+    background: var(--surface);
+  }
+}
+:where(body[data-mode="dark"]) .ledger-cal-grid .ledger-day {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .ledger-cal-grid .ledger-day:hover {
+  background: var(--hover-row);
+}
+:where(body[data-mode="dark"]) .stat-icon.rose,
+:where(body[data-mode="dark"]) .stat-icon.pale,
+:where(body[data-mode="dark"]) .stat-icon.ink,
+:where(body[data-mode="dark"]) .stat-icon.soft {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .login-brand {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) #refresh {
+  background: var(--surface);
+}
+@media (max-width: 720px) {
+  :where(body[data-mode="dark"]) .confirm-save {
+    background: var(--surface);
+  }
+}
+:where(body[data-mode="dark"]) .pf-item {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .pf-in {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .pf-metrics {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .cc-total {
+  background: var(--surface);
+}
+:where(body[data-mode="dark"]) .cc-cell {
+  background: var(--surface);
 }
