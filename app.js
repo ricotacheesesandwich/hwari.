@@ -1630,7 +1630,7 @@ function recordTable(rows) {
 }
 
 function ledgerMetrics(t, prefix = "", balance = t.income - t.expense) {
-  return `<div class="metrics ledger-metrics">${metric(prefix + "추가수익", `<span class="moneyplus">${money(t.extra)}</span>`, "")}${metric(prefix + "전체수익", `<span class="moneyplus">${money(t.income)}</span>`, "")}${metric(prefix + "총 지출", `<span class="moneyminus">${money(t.expense)}</span>`, "")}${metric("현재 잔액", `<span class="${balance < 0 ? "moneyminus" : "moneyplus"}">${money(balance)}</span>`, "")}</div>`;
+  return `<div class="metrics ledger-metrics">${metric(prefix + "추가수익", `<span class="lg-extra">${money(t.extra)}</span>`, "")}${metric(prefix + "전체수익", `<span class="lg-income">${money(t.income)}</span>`, "")}${metric(prefix + "총 지출", `<span class="lg-expense">${money(t.expense)}</span>`, "")}${metric("현재 잔액", `<span class="${balance < 0 ? "lg-expense" : "lg-income"}">${money(balance)}</span>`, "")}</div>`;
 }
 function ledgerView() {
   const all = validLedger();
@@ -1657,7 +1657,7 @@ function ledgerView() {
                 x.kind
               ],
               esc(x.category),
-              `<strong class="${x.kind === "expense" ? "moneyminus" : "moneyplus"}">${x.kind === "expense" ? "−" : "+"}${money(x.amount)}</strong>`,
+              `<strong class="${{ income: "lg-income", extra: "lg-extra", expense: "lg-expense" }[x.kind] || "lg-income"}">${x.kind === "expense" ? "−" : "+"}${money(x.amount)}</strong>`,
               esc(x.note || "–"),
               ...(editor()
                 ? [
@@ -1727,11 +1727,11 @@ function ledgerCalendar() {
       const rs = byDay.get(d) || [],
         v = ledgerTotals(rs),
         isToday = d === today();
-      return `<button type="button" class="month-day ledger-day ${isToday ? "is-today" : ""} ${rs.length ? "has-transactions" : "no-transactions"}" data-ledger-day="${d}" aria-label="${d} 거래 ${rs.length}건, 수익 ${money(v.income)}, 지출 ${money(v.expense)}"><span class="day-top"><strong>${Number(d.slice(8))}</strong>${isToday ? '<span class="today-label">오늘</span>' : ""}</span>${rs.length ? `<span class="ledger-day-short" aria-hidden="true">${v.income ? `<i class="moneyplus">+${shortWon(v.income)}</i>` : ""}${v.expense ? `<i class="moneyminus">−${shortWon(v.expense)}</i>` : ""}</span><span class="ledger-day-line moneyplus"><span>수익</span><b>+${money(v.income)}</b></span>${v.extra ? `<span class="ledger-extra moneyplus">추가 +${money(v.extra)}</span>` : ""}<span class="ledger-day-line moneyminus"><span>지출</span><b>−${money(v.expense)}</b></span><span class="ledger-day-count">${rs.length}건</span>` : '<span class="ledger-day-empty" aria-hidden="true">–</span>'}</button>`;
+      return `<button type="button" class="month-day ledger-day ${isToday ? "is-today" : ""} ${rs.length ? "has-transactions" : "no-transactions"}" data-ledger-day="${d}" aria-label="${d} 거래 ${rs.length}건, 수익 ${money(v.income)}, 지출 ${money(v.expense)}"><span class="day-top"><strong>${Number(d.slice(8))}</strong>${isToday ? '<span class="today-label">오늘</span>' : ""}</span>${rs.length ? `<span class="ledger-day-short" aria-hidden="true">${v.income ? `<i class="lg-income">+${shortWon(v.income)}</i>` : ""}${v.expense ? `<i class="lg-expense">−${shortWon(v.expense)}</i>` : ""}</span><span class="ledger-day-line lg-income"><span>수익</span><b>+${money(v.income)}</b></span>${v.extra ? `<span class="ledger-extra lg-extra">추가 +${money(v.extra)}</span>` : ""}<span class="ledger-day-line lg-expense"><span>지출</span><b>−${money(v.expense)}</b></span><span class="ledger-day-count">${rs.length}건</span>` : '<span class="ledger-day-empty" aria-hidden="true">–</span>'}</button>`;
     },
   ).join(
     "",
-  )}</div></div><div class="legend"><span class="moneyplus">+ 수익</span><span class="moneyminus">− 지출</span><span>날짜 클릭 → 거래 상세</span></div><p class="ledger-mobile-hint subtle">달력을 좌우로 밀어 전체 금액을 확인할 수 있습니다.</p>`;
+  )}</div></div><div class="legend"><span class="lg-income">+ 수익</span><span class="lg-extra">+ 추가</span><span class="lg-expense">− 지출</span><span>날짜 클릭 → 거래 상세</span></div><p class="ledger-mobile-hint subtle">달력을 좌우로 밀어 전체 금액을 확인할 수 있습니다.</p>`;
   return (
     summary +
     panel(
@@ -1776,12 +1776,12 @@ function ledgerDay(d) {
     net = t.income - t.expense;
   modal(
     "거래 내역 · " + d + " " + wdK(d),
-    `<div class="ledger-month-summary ledger-detail-summary"><div><span>수익</span><strong class="moneyplus">${money(t.income)}</strong><small>추가 수익 ${money(t.extra)} 포함</small></div><div><span>지출</span><strong class="moneyminus">${money(t.expense)}</strong></div><div><span>순수익</span><strong class="${net < 0 ? "moneyminus" : ""}">${net < 0 ? "−" : ""}${money(Math.abs(net))}</strong></div></div><h3 class="ledger-detail-title">상세 거래 ${rows.length}건</h3>${table(
+    `<div class="ledger-month-summary ledger-detail-summary"><div><span>수익</span><strong class="lg-income">${money(t.income)}</strong><small>추가 수익 <b class="lg-extra">${money(t.extra)}</b> 포함</small></div><div><span>지출</span><strong class="lg-expense">${money(t.expense)}</strong></div><div><span>순수익</span><strong class="${net < 0 ? "lg-expense" : "lg-income"}">${net < 0 ? "−" : ""}${money(Math.abs(net))}</strong></div></div><h3 class="ledger-detail-title">상세 거래 ${rows.length}건</h3>${table(
       ["구분", "항목", "금액", "메모"],
       rows.map((x) => [
         { income: "판매 수익", extra: "추가 수익", expense: "지출" }[x.kind],
         esc(x.category),
-        `<strong class="${x.kind === "expense" ? "moneyminus" : "moneyplus"}">${x.kind === "expense" ? "−" : "+"}${money(x.amount)}</strong>`,
+        `<strong class="${{ income: "lg-income", extra: "lg-extra", expense: "lg-expense" }[x.kind] || "lg-income"}">${x.kind === "expense" ? "−" : "+"}${money(x.amount)}</strong>`,
         `<span class="wrap-note">${esc(x.note || "–")}</span>`,
       ]),
     )}`,

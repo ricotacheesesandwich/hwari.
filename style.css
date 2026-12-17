@@ -6728,6 +6728,35 @@ body[data-palette="lavender"] .primary:hover {
   }
 }
 
+/* 공용 가계부 글자 색: 모든 계정 공통. 수익=녹색, 추가 수익=노란색, 지출=빨간색 */
+:root {
+  --lg-income: #2f8a4c;
+  --lg-extra: #b98a00;
+  --lg-expense: #d23c3c;
+}
+body[data-mode="dark"] {
+  --lg-income: #6fcf8a;
+  --lg-extra: #f0c84a;
+  --lg-expense: #ff7b7b;
+}
+.lg-income,
+.ledger-day-line.lg-income,
+.ledger-day-line.lg-income span,
+.ledger-day-line.lg-income b {
+  color: var(--lg-income) !important;
+}
+.lg-extra,
+.ledger-extra.lg-extra {
+  color: var(--lg-extra) !important;
+  font-weight: 600;
+}
+.lg-expense,
+.ledger-day-line.lg-expense,
+.ledger-day-line.lg-expense span,
+.ledger-day-line.lg-expense b {
+  color: var(--lg-expense) !important;
+}
+
 /* ===== 루미티 다크 모드: 사이드바 아래 버튼으로 켜고 꺼요 (body[data-mode="dark"]) ===== */
 html:has(body[data-mode="dark"]) {
   background: #17161a;
