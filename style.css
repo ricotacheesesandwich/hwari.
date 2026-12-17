@@ -3875,7 +3875,7 @@ p.pager-count {
   }
 }
 .dot-cal.stamp
-  .month-day:is(.ok, .wait, .late, .pre, .partial)
+  .month-day:is(.ok, .wait, .carry, .late, .pre, .partial)
   .day-top
   strong {
   animation: stamp-in 0.52s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
@@ -4216,7 +4216,9 @@ th {
 }
 
 /* 출석표 도장: 오늘 칸만, 스크롤을 시작하면 위에서부터 타다닥 */
-.calendar.stamp-go td.tcol:is(.ok, .wait, .late, .pre, .partial) button {
+.calendar.stamp-go
+  td.tcol:is(.ok, .wait, .carry, .late, .pre, .partial)
+  button {
   animation: stamp-in 0.46s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
   animation-delay: calc(var(--r, 0) * 90ms);
 }
@@ -5874,4 +5876,209 @@ dialog.receipt-dialog.printing .rc-heart .h2 {
 .pf .tablewrap td:first-child,
 .pf .tablewrap th:first-child {
   text-align: left;
+}
+
+/* 등급별 금액 계산기 (calc.js) */
+.cc-total {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 0 18px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.cc .cc-total .metric {
+  padding: 16px 20px;
+  display: grid;
+  gap: 4px;
+}
+.cc .cc-total .metric:first-child {
+  padding-left: 20px;
+  background: var(--main-tint);
+}
+.cc .cc-total .num {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.cc .cc-total small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+@media (max-width: 700px) {
+  .cc-total {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cc .cc-total .metric:nth-child(3) {
+    border-left: 0;
+  }
+  .cc .cc-total .metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}
+.cc-rows {
+  display: grid;
+  gap: 12px;
+}
+.cc-row {
+  background: var(--canvas);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: 0 0 0 1px var(--line);
+  display: grid;
+  gap: 12px;
+}
+.cc-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cc-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  min-height: 44px;
+}
+.cc-cells {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 700px) {
+  .cc-cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cc-cell {
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 0 0 1px var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.cc-g {
+  grid-column: 1 / -1;
+  font-weight: 750;
+  font-size: 14px;
+}
+.cc-cell:nth-child(1) .cc-g {
+  color: var(--ink-2);
+}
+.cc-cell:nth-child(2) .cc-g {
+  color: #6b7a88;
+}
+.cc-cell:nth-child(3) .cc-g {
+  color: var(--point-deep);
+}
+.cc-cell label {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.cc-cell input {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+.cc-sub {
+  grid-column: 1 / -1;
+  text-align: right;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.cc-rowsum {
+  text-align: right;
+  color: var(--muted);
+  font-size: 14px;
+}
+.cc-rowsum b {
+  color: var(--ink);
+  font-size: 18px;
+  margin-left: 6px;
+}
+
+/* 이월 확인 대기: 이월로 채워진 날은 관리자가 확인하기 전까지 노란색 */
+:root {
+  --carry: #f6d55c;
+  --carry-deep: #8a6a00;
+  --carry-soft: #fff6d1;
+}
+.cell.carry button {
+  background: var(--carry);
+  color: var(--ink);
+  border: 0;
+  box-shadow: none;
+}
+.month-grid:not(.dot-cal) .month-day.carry {
+  background: var(--carry-soft);
+  border: 2px solid var(--carry);
+}
+.dot-cal .carry .day-top strong {
+  background: var(--carry);
+  color: var(--ink);
+  box-shadow: none;
+}
+.dot-cal .carry .day-state {
+  color: var(--carry-deep);
+}
+.dot-legend .carry i,
+.cal-legend .ck.carry i {
+  background: var(--carry);
+  color: var(--ink);
+  box-shadow: none;
+  border: 0;
+}
+.legend:not(.dot-legend) .cal-key.carry {
+  background: var(--carry);
+  color: var(--ink);
+  box-shadow: none;
+}
+.carry-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--carry-soft);
+  border: 1.5px solid var(--carry);
+}
+.carry-check > div {
+  flex: 1;
+  min-width: 0;
+}
+.carry-check strong {
+  display: block;
+  color: var(--ink);
+}
+.carry-check p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.carry-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-weight: 850;
+  background: var(--carry);
+  color: var(--ink);
+  flex: none;
+}
+.carry-check.is-done {
+  background: var(--done-tint, #f5f8ec);
+  border-color: var(--done);
+}
+.carry-check.is-done .carry-dot {
+  background: var(--done);
+}
+.carry-check button {
+  flex: none;
 }

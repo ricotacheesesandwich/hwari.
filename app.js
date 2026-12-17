@@ -10,8 +10,9 @@ import {
   rule,
 } from "./engine.js";
 import { profitView, bindProfit } from "./profit.js";
+import { calcView, bindCalc } from "./calc.js";
 // 요리 수익 검색 메뉴는 이 계정에서만 보여요
-const PROFIT_USERS = ["리코타치즈"];
+const PROFIT_USERS = ["일리아나"];
 const stagedConfirm = new Set();
 const DEMO = false,
   KEY = "hwari-v2-demo-1";
@@ -30,6 +31,7 @@ let me = null,
   audit = [],
   cooking = [],
   history = [],
+  carryChecks = [],
   start = kdate(),
   serverOffset = 0,
   sim = "",
@@ -116,7 +118,7 @@ function notify(t) {
 function save() {
   localStorage.setItem(
     KEY,
-    JSON.stringify({ events, ledger, audit, cooking, start, sim }),
+    JSON.stringify({ events, ledger, audit, cooking, start, sim, carryChecks }),
   );
 }
 function seed(clean = false) {
@@ -224,6 +226,7 @@ async function load() {
     } catch {}
     if (s) ({ events, ledger, audit, cooking, start, sim } = s);
     else seed();
+    carryChecks = s?.carryChecks || [];
     return;
   }
   const clock = unwrap(await db.rpc("hwari_clock"));
@@ -257,10 +260,30 @@ async function load() {
       "hwari_history",
     ].map(fetchAll),
   );
+  // 이월 확인 표가 아직 없으면(SQL 실행 전) 빈 목록으로 두고 나머지는 그대로 보여 줘요
+  try {
+    carryChecks = await fetchAll("hwari_carry_checks");
+  } catch {
+    carryChecks = [];
+  }
 }
 const historical = (name, day) =>
   history.find((h) => h.member === name && h.day === day);
 const pending = (e) => !e.legacy_credit && !e.confirmed_at;
+// 이 날짜부터 이월로 채워진 날은 관리자가 확인하기 전까지 노란색(이월 확인 대기)으로 보여요
+const CARRY_CHECK_FROM = "2026-12-17";
+const carryCheck = (name, day) =>
+  carryChecks.find((c) => c.member === name && c.day === day);
+const carryPending = (name, day) => {
+  const r = models[name]?.rows[day];
+  return !!(
+    r &&
+    day >= CARRY_CHECK_FROM &&
+    day <= today() &&
+    total(r.prepaid) > 0 &&
+    !carryCheck(name, day)
+  );
+};
 function dataSig() {
   try {
     return JSON.stringify([
@@ -269,6 +292,7 @@ function dataSig() {
       audit,
       cooking,
       typeof history !== "undefined" && Array.isArray(history) ? history : 0,
+      carryChecks,
       start,
       today(),
     ]);
@@ -357,6 +381,8 @@ function state(m, d) {
     const es = active().filter(
       (e) => e.member === m.name && kdate(e.submitted_at) === d,
     );
+    if (!es.some(pending) && carryPending(m.name, d))
+      return ["carry", "✓", "이월 충당 · 확인 대기"];
     return [
       es.some(pending) ? "wait" : "ok",
       "✓",
@@ -409,7 +435,7 @@ function calendar() {
   }
   return (
     html +
-    '</tbody></table></div><div class="legend cal-legend"><span class="ck ok"><i>✓</i>완료</span><span class="ck wait"><i>✓</i>확인 대기</span><span class="ck late-done"><i>✓</i>지각 완료</span><span class="ck late"><i>!</i>기한 초과</span><span class="ck partial"><i>◐</i>부분 납품</span><span class="ck pre"><i>✓</i>이월 예정</span><span class="ck miss"><i>–</i>미납품</span><span class="ck future"><i>·</i>예정</span><span><b class="gift-star">★</b> 기부</span><span class="cal-hint">칸을 누르면 하루 내역서 · 표는 잡고 좌우로 끌 수 있어요</span></div>'
+    '</tbody></table></div><div class="legend cal-legend"><span class="ck ok"><i>✓</i>완료</span><span class="ck wait"><i>✓</i>확인 대기</span><span class="ck carry"><i>✓</i>이월 확인 대기</span><span class="ck late-done"><i>✓</i>지각 완료</span><span class="ck late"><i>!</i>기한 초과</span><span class="ck partial"><i>◐</i>부분 납품</span><span class="ck pre"><i>✓</i>이월 예정</span><span class="ck miss"><i>–</i>미납품</span><span class="ck future"><i>·</i>예정</span><span><b class="gift-star">★</b> 기부</span><span class="cal-hint">칸을 누르면 하루 내역서 · 표는 잡고 좌우로 끌 수 있어요</span></div>'
   );
 }
 function defaultPeriod() {
@@ -901,6 +927,7 @@ function personalCalendar(m) {
   const labels = {
     ok: "완료",
     wait: "확인 대기",
+    carry: "이월 확인 대기",
     pre: "이월 예정",
     partial: "부분 납품",
     late: "기한 초과",
@@ -929,7 +956,7 @@ function personalCalendar(m) {
     },
   ).join(
     "",
-  )}</div><div class="legend dot-legend"><span class="cal-key ok"><i>✓</i>완료</span><span class="cal-key wait"><i>✓</i>확인 대기</span><span class="cal-key pre"><i>✓</i>이월 예정</span><span class="cal-key partial"><i>◐</i>부분 납품</span><span class="cal-key late late-done"><i>✓</i>지각 완료</span><span class="cal-key late"><i>!</i>기한 초과</span><span class="cal-key miss"><i>–</i>미납품</span><span class="cal-key none"><i>·</i>기록 없음</span><span><b class="gift-star">★</b> 기부</span></div>`;
+  )}</div><div class="legend dot-legend"><span class="cal-key ok"><i>✓</i>완료</span><span class="cal-key wait"><i>✓</i>확인 대기</span><span class="cal-key carry"><i>✓</i>이월 확인 대기</span><span class="cal-key pre"><i>✓</i>이월 예정</span><span class="cal-key partial"><i>◐</i>부분 납품</span><span class="cal-key late late-done"><i>✓</i>지각 완료</span><span class="cal-key late"><i>!</i>기한 초과</span><span class="cal-key miss"><i>–</i>미납품</span><span class="cal-key none"><i>·</i>기록 없음</span><span><b class="gift-star">★</b> 기부</span></div>`;
 }
 function monthControl() {
   return `<div class="actions month-controls"><button data-month="-1" aria-label="이전 달">‹</button><strong>${personalMonth.slice(0, 4)}년 ${Number(personalMonth.slice(5, 7))}월</strong><button data-month="1" aria-label="다음 달">›</button><button data-month="today" class="small">오늘</button></div>`;
@@ -1927,6 +1954,7 @@ const icons = {
     '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/>',
   cooking:
     '<path d="M3 13h18c0 5-4 8-9 8s-9-3-9-8ZM7 4c-2 2 2 3 0 5m5-6c-2 2 2 3 0 5m5-4c-2 2 2 3 0 5"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h1m3 0h1m3 0h0M8 16h1m3 0h1m3 0h0"/>',
   profit:
     '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M9 11h4m-2-2v4"/>',
   rules: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
@@ -1958,7 +1986,8 @@ function render() {
           ["records", "나의 납품 기록"],
           ["ledger", "공용 가계부"],
         ];
-  if (PROFIT_USERS.includes(me?.name)) nav.push(["profit", "요리 수익 검색"]);
+  if (PROFIT_USERS.includes(me?.name))
+    nav.push(["profit", "요리 수익 검색"], ["calc", "계산기"]);
   if (!nav.some((n) => n[0] === page)) page = nav[0][0];
   const title = nav.find((n) => n[0] === page)[1],
     content = {
@@ -1969,6 +1998,7 @@ function render() {
       cookingLogs: cookingLogsView,
       records: recordsView,
       profit: profitView,
+      calc: calcView,
     }[page]();
   const roleText = editor()
       ? "편집 권한"
@@ -2129,7 +2159,7 @@ function detail(name, day) {
         model.details[e.id]?.applied.some((a) => a.day === day) &&
         kdate(e.submitted_at) !== day,
     );
-    content = `<article class="receipt"><div class="receipt-head"><div><div class="eyebrow">HWARI / DAILY STATEMENT</div><h3>하루 납품 내역서</h3><p>${esc(name)} · ${day}</p></div><div class="receipt-status">${badge(st[2].split(" · ")[0], done ? "ok" : st[0] === "late" ? "late" : "warn")}${canConfirm() && rows.some(pending) ? '<button class="small" id="confirmAll">미확인 모두 체크</button>' : ""}</div></div><div class="receipt-stats"><div><span>총 필요량</span><strong>${fmt(total(r.required))}개</strong></div><div><span>충당 수량</span><strong>${fmt(total(r.filled))}개</strong></div><div><span>남은 수량</span><strong class="${done ? "moneyplus" : "moneyminus"}">${fmt(total(r.remaining))}개</strong></div></div><div class="receipt-progress">${progress(total(r.required) ? (total(r.filled) / total(r.required)) * 100 : 100)}</div><h4>01. 재료별 할당 및 충당 내역</h4>${table(
+    content = `<article class="receipt"><div class="receipt-head"><div><div class="eyebrow">HWARI / DAILY STATEMENT</div><h3>하루 납품 내역서</h3><p>${esc(name)} · ${day}</p></div><div class="receipt-status">${badge(st[2].split(" · ")[0], done && st[0] !== "carry" ? "ok" : st[0] === "late" ? "late" : "warn")}${canConfirm() && rows.some(pending) ? '<button class="small" id="confirmAll">미확인 모두 체크</button>' : ""}</div></div><div class="receipt-stats"><div><span>총 필요량</span><strong>${fmt(total(r.required))}개</strong></div><div><span>충당 수량</span><strong>${fmt(total(r.filled))}개</strong></div><div><span>남은 수량</span><strong class="${done ? "moneyplus" : "moneyminus"}">${fmt(total(r.remaining))}개</strong></div></div><div class="receipt-progress">${progress(total(r.required) ? (total(r.filled) / total(r.required)) * 100 : 100)}</div><h4>01. 재료별 할당 및 충당 내역</h4>${table(
       ["재료", "기본", "이자", "필요", "납품 충당", "이월 충당", "잔여"],
       materialKeys.map((k) => [
         lbl(k, day),
@@ -2148,7 +2178,7 @@ function detail(name, day) {
         cell(r.donated[k]),
         cell(r.carried[k]),
       ]),
-    )}<div class="receipt-foot"><span>납품 충당은 해당 날짜의 할당에 사용된 양입니다. 실제 납품량은 이전 미납분 충당을 포함할 수 있습니다.</span></div></article><div class="receipt-log-head"><h3>당일 등록 및 실물 확인</h3></div>${recordTable(rows)}${sources.length ? '<h3 class="receipt-log-head">다른 날짜의 충당 기록</h3>' + recordTable(sources) : ""}`;
+    )}<div class="receipt-foot"><span>납품 충당은 해당 날짜의 할당에 사용된 양입니다. 실제 납품량은 이전 미납분 충당을 포함할 수 있습니다.</span></div></article>${carryBlock(name, day, r)}<div class="receipt-log-head"><h3>당일 등록 및 실물 확인</h3></div>${recordTable(rows)}${sources.length ? '<h3 class="receipt-log-head">다른 날짜의 충당 기록</h3>' + recordTable(sources) : ""}`;
   } else if (f) {
     content = `<article class="receipt"><h3>예정 납품 내역서</h3><p class="muted">미래 예상치이며 추가 미납이나 납품에 따라 변경됩니다.</p>${table(
       ["재료", "예상 할당량", "이월 예정", "남은 수량"],
@@ -2176,6 +2206,7 @@ function detail(name, day) {
   modal(`${name} · ${day} ${wdK(day)}`, content, (d) => {
     pinStatementHead(d, keepY);
     bindRecords();
+    bindCarryCheck(name, day);
     if ($("#confirmAll"))
       $("#confirmAll").onclick = () => {
         d.querySelectorAll("[data-confirm]").forEach((x) => {
@@ -2309,6 +2340,7 @@ function bindRecords() {
 }
 function bind() {
   bindProfit();
+  bindCalc();
   document.querySelectorAll("[data-nav]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -2587,6 +2619,66 @@ async function unconfirmRecord(id, input) {
         : e.message || String(e),
     );
   }
+}
+// 이월로 채워진 날의 확인 상태와 확인/취소 버튼
+function carryBlock(name, day, r) {
+  if (!r || day < CARRY_CHECK_FROM || total(r.prepaid) <= 0) return "";
+  const c = carryCheck(name, day),
+    future = day > today();
+  const btn =
+    !canConfirm() || future
+      ? ""
+      : c
+        ? '<button type="button" class="small ghost" id="carryUncheck">확인 취소</button>'
+        : '<button type="button" class="small primary" id="carryCheck">이월분 확인</button>';
+  const msg = c
+    ? `${esc(c.confirmed_by || "")} · ${new Date(c.confirmed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 확인`
+    : "이월분 " + list(r.prepaid, day) + " · 확인 대기";
+  return `<div class="carry-check ${c ? "is-done" : ""}"><span class="carry-dot" aria-hidden="true">✓</span><div><strong>${c ? "이월 충당 확인 완료" : "이월 충당 확인 대기"}</strong><p>${msg}</p></div>${btn}</div>`;
+}
+function bindCarryCheck(name, day) {
+  const run = async (btn, on) => {
+    if (!canConfirm()) return;
+    btn.disabled = true;
+    try {
+      if (DEMO) {
+        if (on)
+          carryChecks.push({
+            id: uid(),
+            member: name,
+            day,
+            confirmed_at: timestamp(),
+            confirmed_by: me.name,
+          });
+        else
+          carryChecks = carryChecks.filter(
+            (c) => !(c.member === name && c.day === day),
+          );
+        save();
+      } else
+        unwrap(
+          await db.rpc(on ? "hwari_carry_confirm" : "hwari_carry_unconfirm", {
+            p_member: name,
+            p_day: day,
+          }),
+        );
+      if (!DEMO) await load();
+      render();
+      detail(name, day);
+      notify(on ? "이월분 확인 완료" : "이월분 확인 취소");
+    } catch (e) {
+      btn.disabled = false;
+      if (/hwari_carry|schema cache|function/i.test(e?.message || ""))
+        notify(
+          "이월 확인 기능이 아직 데이터베이스에 없어요. SQL을 먼저 실행해 주세요.",
+        );
+      else showError(e);
+    }
+  };
+  if ($("#carryCheck"))
+    $("#carryCheck").onclick = (e) => run(e.currentTarget, true);
+  if ($("#carryUncheck"))
+    $("#carryUncheck").onclick = (e) => run(e.currentTarget, false);
 }
 async function confirmRecords(ids, input) {
   if (!canConfirm()) return;
