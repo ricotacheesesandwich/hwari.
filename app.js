@@ -9,6 +9,9 @@ import {
   calculate,
   rule,
 } from "./engine.js";
+import { profitView, bindProfit } from "./profit.js";
+// 요리 수익 검색 메뉴는 이 계정에서만 보여요
+const PROFIT_USERS = ["리코타치즈"];
 const stagedConfirm = new Set();
 const DEMO = false,
   KEY = "hwari-v2-demo-1";
@@ -1924,6 +1927,8 @@ const icons = {
     '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/>',
   cooking:
     '<path d="M3 13h18c0 5-4 8-9 8s-9-3-9-8ZM7 4c-2 2 2 3 0 5m5-6c-2 2 2 3 0 5m5-4c-2 2 2 3 0 5"/>',
+  profit:
+    '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M9 11h4m-2-2v4"/>',
   rules: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
 };
 const dateLabel = (d) =>
@@ -1953,6 +1958,7 @@ function render() {
           ["records", "나의 납품 기록"],
           ["ledger", "공용 가계부"],
         ];
+  if (PROFIT_USERS.includes(me?.name)) nav.push(["profit", "요리 수익 검색"]);
   if (!nav.some((n) => n[0] === page)) page = nav[0][0];
   const title = nav.find((n) => n[0] === page)[1],
     content = {
@@ -1962,6 +1968,7 @@ function render() {
       cooking: cookingView,
       cookingLogs: cookingLogsView,
       records: recordsView,
+      profit: profitView,
     }[page]();
   const roleText = editor()
       ? "편집 권한"
@@ -2301,6 +2308,7 @@ function bindRecords() {
   );
 }
 function bind() {
+  bindProfit();
   document.querySelectorAll("[data-nav]").forEach(
     (b) =>
       (b.onclick = () => {

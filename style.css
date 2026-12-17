@@ -5683,3 +5683,195 @@ dialog.receipt-dialog.printing .rc-heart .h2 {
 .rc-script.ink-fish {
   color: #2f9ad8;
 }
+
+/* 요리 수익 검색 (profit.js) */
+.pf-q {
+  width: 100%;
+  font-size: 16px;
+  min-height: 48px;
+  margin-bottom: 16px;
+}
+.pf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .pf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pf-list {
+  display: grid;
+  gap: 6px;
+  max-height: 78vh;
+  overflow-y: auto;
+  padding: 2px;
+}
+@media (max-width: 900px) {
+  .pf-list {
+    max-height: 360px;
+  }
+}
+.pf-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  text-align: left;
+  padding: 10px 13px;
+  background: #fff;
+}
+.pf-item.on {
+  background: var(--main-tint);
+  border-color: var(--main);
+  box-shadow: inset 3px 0 0 var(--main-deep);
+}
+.pf-item b {
+  font-size: 15px;
+}
+.pf-item small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12.5px;
+}
+.pf-item .pf-tag {
+  color: var(--faint);
+}
+.pf-detail {
+  display: grid;
+  gap: 16px;
+  background: var(--canvas);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.pf-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: end;
+}
+.pf-title {
+  font-size: 26px;
+  font-weight: 800;
+  margin-top: 4px;
+}
+.pf-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pf-eff {
+  padding: 10px 14px;
+  background: var(--point-soft);
+  border-radius: 10px;
+}
+.pf-inputs {
+  display: grid;
+  gap: 8px;
+}
+.pf-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px minmax(0, 170px);
+  gap: 8px;
+  align-items: center;
+  background: #fff;
+  padding: 10px 12px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.pf-in-name {
+  display: grid;
+}
+.pf-in-name small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+@media (max-width: 560px) {
+  .pf-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .pf-in-name {
+    grid-column: 1 / -1;
+  }
+}
+.pf-in input,
+.pf-in select,
+.pf-mode select {
+  min-height: 44px;
+  font-size: 16px;
+  width: 100%;
+}
+.pf-side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 13.5px;
+}
+.pf-mode {
+  display: grid;
+  max-width: 320px;
+}
+.pf-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  row-gap: 0;
+  margin: 0;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.pf .pf-metrics .metric {
+  padding: 16px 20px;
+  border-left: 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.pf .pf-metrics .metric:nth-child(-n + 2) {
+  border-top: 0;
+}
+.pf .pf-metrics .metric:nth-child(even) {
+  border-left: 1px solid var(--line);
+}
+.pf .pf-metrics .label {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.pf-metrics small {
+  line-height: 1.45;
+}
+.pf-metrics .num {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.pf-metrics small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pf-sub {
+  font-size: 16px;
+  font-weight: 750;
+}
+.pf-note {
+  font-size: 13px;
+}
+.pf .tablewrap td,
+.pf .tablewrap th {
+  text-align: right;
+  padding: 9px 12px;
+  white-space: nowrap;
+}
+.pf .tablewrap td:first-child,
+.pf .tablewrap th:first-child {
+  text-align: left;
+}
