@@ -6757,6 +6757,20 @@ body[data-mode="dark"] {
   color: var(--lg-expense) !important;
 }
 
+/* 연한 바탕(규민·서월·허브링)에서도 탄산 거품이 보이게 테두리를 진하게 */
+body[data-palette="sky"] .cta-fizz i {
+  background: #ffffffcc;
+  box-shadow: inset 0 0 0 1.5px #2f84ad66;
+}
+body[data-palette="jade"] .cta-fizz i {
+  background: #ffffffcc;
+  box-shadow: inset 0 0 0 1.5px #4a9e8066;
+}
+body[data-palette="lavender"] .cta-fizz i {
+  background: #ffffffcc;
+  box-shadow: inset 0 0 0 1.5px #9677c966;
+}
+
 /* ===== 루미티 다크 모드: 사이드바 아래 버튼으로 켜고 꺼요 (body[data-mode="dark"]) ===== */
 html:has(body[data-mode="dark"]) {
   background: #17161a;
