@@ -5,7 +5,7 @@
    채운 색 위 글자는 진한 잉크색으로 써서 파스텔에서도 잘 읽히게 합니다.
    상태는 색만이 아니라 채움·테두리·점선과 ✓ ◐ ! – 기호로도 구분합니다.
    바엘리사, 관리자 4 계정은 body[data-palette="cb"]: 진행 중=주황, 완료=파랑.
-   로로 계정은 body[data-palette="green"]: 메인=녹색, 완료=파랑. */
+   로로 계정은 body[data-palette="green"]: 메인과 완료 모두 녹색. */
 :root {
   --bg: #ffffff;
   --surface: #fff;
@@ -6084,22 +6084,22 @@ dialog.receipt-dialog.printing .rc-heart .h2 {
   flex: none;
 }
 
-/* 로로 계정 테마: 분홍 대신 녹색. 완료 표시는 녹색과 헷갈리지 않게 파랑으로 바꿔요 */
+/* 로로 계정 테마: 분홍 대신 녹색. 완료 표시도 녹색이고, 주요 버튼과 강조는 더 진한 녹색이에요 */
 html body[data-palette="green"] {
   --canvas: #f9fbf9;
-  --main: #4fae72;
+  --main: #3f9f66;
   --main-2: #9fd3b1;
-  --main-deep: #2f7d4c;
+  --main-deep: #23744a;
   --main-soft: #d5ecdc;
   --main-tint: #f0f8f2;
   --main-tint-2: #f7fbf8;
-  --done: #6fa8dc;
-  --done-deep: #1f5f99;
-  --done-mid: #6fa8dc;
-  --done-soft: #d3e5f5;
-  --done-tint: #eef5fb;
-  --plus: #1f5f99;
-  --minus: #2f7d4c;
+  --done: #7cc495;
+  --done-deep: #2f7d4c;
+  --done-mid: #7cc495;
+  --done-soft: #dcf0e2;
+  --done-tint: #f1f9f3;
+  --plus: #2f7d4c;
+  --minus: #b5533c;
   --pk-50: #f5faf6;
   --pk-100: #e9f5ed;
   --pk-200: #d3ebdb;
@@ -6107,8 +6107,8 @@ html body[data-palette="green"] {
   --pk-ink: #276b40;
 }
 body[data-palette="green"] .primary:hover {
-  background: #256a3f;
-  border-color: #256a3f;
+  background: #1b5e3a;
+  border-color: #1b5e3a;
 }
 body[data-palette="green"] .tablewrap tbody tr:hover > td,
 body[data-palette="green"]
