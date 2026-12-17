@@ -984,7 +984,7 @@ function personal() {
     days = Array.from({ length: 28 }, (_, i) => shift(period, i)),
     n = days.filter((d) => covered(m.name, d)).length;
   return (
-    `<section class="today-row"><div class="today-pair"><button type="button" class="deliver-cta" id="openDelivery"><span class="cta-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cta-title">납품하기</span><span class="cta-sub">재료와 수량을 넣으면 지금 시각으로 기록돼요</span></button><div class="today-quota"><h2 class="section-label">오늘의 할당량</h2>${quota(m)}</div></div>${timeBlock()}</section><section class="lower-row"><div class="lower-main">${panel("나의 납품 출석표", "", personalCalendar(m), monthControl())}</div><aside class="stats" aria-label="나의 납품 요약"><h2>한눈에 보기</h2>${stat('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', "rose", "오늘 남은 수량", "이전 미납 · 오늘 이자 포함", fmt(total(model.remaining)), "개")}${stat('<path d="M5 12.5l4.5 4.5L19 7.5"/>', "pale", "기간 완료·선납", ((n / 28) * 100).toFixed(1) + "% 달성 · 28일 기준", n, "일")}${stat('<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', "ink", "이월 잔량", list(model.pool), fmt(total(model.pool)), "개")}${stat('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', "soft", "누적 기부량", list(model.donations), fmt(total(model.donations)), "개")}</aside></section>` +
+    `<section class="today-row"><div class="today-pair"><button type="button" class="deliver-cta" id="openDelivery"><span class="cta-fizz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="cta-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cta-title">납품하기</span><span class="cta-sub">재료와 수량을 넣으면 지금 시각으로 기록돼요</span></button><div class="today-quota"><h2 class="section-label">오늘의 할당량</h2>${quota(m)}</div></div>${timeBlock()}</section><section class="lower-row"><div class="lower-main">${panel("나의 납품 출석표", "", personalCalendar(m), monthControl())}</div><aside class="stats" aria-label="나의 납품 요약"><h2>한눈에 보기</h2>${stat('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', "rose", "오늘 남은 수량", "이전 미납 · 오늘 이자 포함", fmt(total(model.remaining)), "개")}${stat('<path d="M5 12.5l4.5 4.5L19 7.5"/>', "pale", "기간 완료·선납", ((n / 28) * 100).toFixed(1) + "% 달성 · 28일 기준", n, "일")}${stat('<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', "ink", "이월 잔량", list(model.pool), fmt(total(model.pool)), "개")}${stat('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', "soft", "누적 기부량", list(model.donations), fmt(total(model.donations)), "개")}</aside></section>` +
     panel(
       "나의 기부 내역",
       "기부한 재료의 누적 수량과 날짜별 기록",
@@ -1287,9 +1287,11 @@ async function submitPersonal(entry, mode, expectedLeft, button) {
       notify("할당량이 변경되었습니다. 수량을 다시 확인해 주세요.");
       return;
     }
+    let newId = null;
     if (DEMO) {
+      newId = uid();
       events.push({
-        id: uid(),
+        id: newId,
         member: me.name,
         ...entry,
         mode,
@@ -1298,7 +1300,7 @@ async function submitPersonal(entry, mode, expectedLeft, button) {
       });
       save();
     } else {
-      unwrap(
+      newId = unwrap(
         await db.rpc("hwari_submit", {
           p_item: entry.item,
           p_quantity: entry.quantity,
@@ -1311,7 +1313,7 @@ async function submitPersonal(entry, mode, expectedLeft, button) {
     }
     dialog.close();
     render();
-    showReceipt(entry, mode, expectedLeft);
+    showReceipt({ ...entry, id: newId }, mode, expectedLeft);
   } catch (e) {
     showError(e);
   } finally {
@@ -1410,23 +1412,77 @@ function receiptInk(name) {
       ? "ink-fish"
       : "";
 }
-function receiptMsg(name) {
-  const own = RC_MSGS_FOR[name],
-    pool = own && Math.random() < 0.5 ? own : RC_MSGS;
-  return pool[Math.floor(Math.random() * pool.length)];
+// 납품 기록 id로 문구를 정해요. 같은 납품은 언제 다시 열어도 같은 문구가 나와요
+const hashStr = (s) => {
+  let h = 2166136261;
+  for (const c of String(s)) h = Math.imul(h ^ c.codePointAt(0), 16777619);
+  return h >>> 0;
+};
+function receiptMsg(name, id) {
+  const own = RC_MSGS_FOR[name];
+  if (id == null) {
+    const pool = own && Math.random() < 0.5 ? own : RC_MSGS;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  const h = hashStr(id),
+    pool = own && h % 2 ? own : RC_MSGS;
+  return pool[Math.floor(h / 2) % pool.length];
+}
+// 도감: 이 계정은 영수증 문구를 모으는 도감 페이지가 있어요
+const DEX_USERS = ["아고"];
+const dexPool = (name) => [
+  ...new Set([...(RC_MSGS_FOR[name] || []), ...RC_MSGS]),
+];
+// 문구별로 처음 받은 납품 기록
+function dexFound(name) {
+  const found = new Map();
+  events
+    .filter((e) => e.member === name && !e.voided_at && e.id != null)
+    .sort((x, y) => Date.parse(x.submitted_at) - Date.parse(y.submitted_at))
+    .forEach((e) => {
+      const msg = receiptMsg(name, e.id);
+      if (!found.has(msg)) found.set(msg, e);
+    });
+  return found;
+}
+function dexView() {
+  const name = me.name,
+    pool = dexPool(name),
+    found = dexFound(name),
+    got = pool.filter((m) => found.has(m)).length;
+  return `<section class="panel dex"><div class="dex-head"><div><h2>영수증 도감</h2><p class="muted">납품할 때 받은 영수증 문구가 하나씩 열려요. 열린 영수증을 누르면 그때 모습 그대로 다시 볼 수 있어요.</p></div><div class="dex-count"><b>${got}</b><span>/ ${pool.length}</span></div></div><div class="dex-bar" aria-hidden="true"><i style="width:${(got / pool.length) * 100}%"></i></div><ol class="dex-grid">${pool
+    .map((msg, i) => {
+      const e = found.get(msg),
+        no = String(i + 1).padStart(2, "0");
+      return e
+        ? `<li><button type="button" class="dex-card open" data-dex="${esc(e.id)}" aria-label="${no}번 영수증 다시 보기"><span class="dex-no">№ ${no}</span><span class="dex-msg">${esc(msg)}</span><span class="dex-date">${esc(kdate(e.submitted_at).slice(5).replace("-", "."))} · ${esc(lbl(e.item))}</span></button></li>`
+        : `<li><div class="dex-card locked" aria-label="${no}번 미공개"><span class="dex-no">№ ${no}</span><span class="dex-q" aria-hidden="true">?</span><span class="dex-date">미공개</span></div></li>`;
+    })
+    .join("")}</ol></section>`;
 }
 let rcCancelBound = false;
-function showReceipt(entry, mode, expectedLeft) {
+function showReceipt(entry, mode, expectedLeft, past) {
   const m = own(),
     model = m && models[m.name];
   if (!model) {
     notify("납품이 등록되었습니다.");
     return;
   }
-  const n = deliveryNumbers(m, model, entry.item),
-    over = Math.max(0, entry.quantity - expectedLeft),
-    applied = Math.min(entry.quantity, expectedLeft),
-    ts = Date.parse(timestamp()),
+  // past: 도감에서 다시 여는 지난 납품 기록. 그날의 숫자로 영수증을 다시 그려요
+  const pr = past && model.rows[kdate(past.submitted_at)],
+    pd = past && model.details[past.id],
+    n = past
+      ? {
+          goal: pr?.required[entry.item] || 0,
+          filled: pr?.filled[entry.item] || 0,
+          left: pr?.remaining[entry.item] || 0,
+        }
+      : deliveryNumbers(m, model, entry.item),
+    over = past ? pd?.surplus || 0 : Math.max(0, entry.quantity - expectedLeft),
+    applied = past
+      ? (pd?.applied || []).reduce((v, x) => v + x.qty, 0)
+      : Math.min(entry.quantity, expectedLeft),
+    ts = past ? Date.parse(past.submitted_at) : Date.parse(timestamp()),
     f = (o) =>
       new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", ...o }).format(
         ts,
@@ -1442,12 +1498,17 @@ function showReceipt(entry, mode, expectedLeft) {
     code = String(ts)
       .padStart(13, "0")
       .replace(/^(\d{2})(\d{4})(\d{4})(\d{3})$/, "$1 $2 $3 $4"),
-    msg = receiptMsg(m.name),
+    msg = receiptMsg(m.name, entry.id),
+    dexNew =
+      !past &&
+      DEX_USERS.includes(m.name) &&
+      entry.id != null &&
+      dexFound(m.name).get(msg)?.id === entry.id,
     row = (k, v) =>
       `<li><span>${k}</span><i aria-hidden="true"></i><b>${v}</b></li>`;
   modal(
     "납품 명세서",
-    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWALI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item)))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script ${receiptInk(m.name)}" aria-hidden="true">${esc(msg)}${m.name === "아고" ? RC_HEART : ""}</span></div></div></div><div class="rc-actions"><button type="button" class="primary" id="rcOk">확인</button></div>`,
+    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWALI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item)))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script ${receiptInk(m.name)}" aria-hidden="true">${esc(msg)}${m.name === "아고" ? RC_HEART : ""}</span></div></div></div><div class="rc-actions">${dexNew ? '<p class="rc-dex-new">도감에 새 영수증이 열렸어요</p>' : ""}<button type="button" class="primary" id="rcOk">확인</button></div>`,
     (d) => {
       d.querySelector(".modal-heading")?.remove();
       d.setAttribute("aria-label", "납품 명세서");
@@ -1972,6 +2033,7 @@ const icons = {
   profit:
     '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M9 11h4m-2-2v4"/>',
   rules: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
+  dex: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5ZM5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M12 7.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3Z"/>',
 };
 const dateLabel = (d) =>
   `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일 ${["일", "월", "화", "수", "목", "금", "토"][new Date(d + "T00:00Z").getUTCDay()]}요일`;
@@ -2003,6 +2065,7 @@ function render() {
         ];
   if (PROFIT_USERS.includes(me?.name)) nav.push(["profit", "요리 수익 검색"]);
   if (CALC_USERS.includes(me?.name)) nav.push(["calc", "계산기"]);
+  if (DEX_USERS.includes(me?.name)) nav.push(["dex", "도감"]);
   if (!nav.some((n) => n[0] === page)) page = nav[0][0];
   const title = nav.find((n) => n[0] === page)[1],
     content = {
@@ -2014,6 +2077,7 @@ function render() {
       records: recordsView,
       profit: profitView,
       calc: calcView,
+      dex: dexView,
     }[page]();
   const roleText = editor()
       ? "편집 권한"
@@ -2356,6 +2420,13 @@ function bindRecords() {
 function bind() {
   bindProfit();
   bindCalc();
+  document.querySelectorAll("[data-dex]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const e = events.find((x) => String(x.id) === b.dataset.dex);
+        if (e) showReceipt(e, e.mode, 0, e);
+      }),
+  );
   document.querySelectorAll("[data-nav]").forEach(
     (b) =>
       (b.onclick = () => {
