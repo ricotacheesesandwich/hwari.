@@ -6195,6 +6195,277 @@ body[data-palette="green"] .ledger-cal-grid .ledger-day:hover {
   }
 }
 
+/* 규민 계정 테마: 파스텔 하늘색 #d6f4ff 바탕 */
+html body[data-palette="sky"] {
+  --main: #9fdcf5;
+  --main-2: #c2ecfc;
+  --main-deep: #2f84ad;
+  --main-soft: #d6f4ff;
+  --main-tint: #ecf9ff;
+  --main-tint-2: #f6fcff;
+  --minus: #2f84ad;
+  --pk-50: #f6fcff;
+  --pk-100: #ecf9ff;
+  --pk-200: #d6f4ff;
+  --pk-300: #c2ecfc;
+  --pk-ink: #1f6a8e;
+}
+body[data-palette="sky"] .primary:hover {
+  background: #256d90;
+  border-color: #256d90;
+}
+body[data-palette="sky"] .tablewrap tbody tr:hover > td,
+body[data-palette="sky"]
+  .calendar
+  tbody
+  tr:not(.sumrow):hover
+  > td:nth-child(n),
+body[data-palette="sky"] .ledger-cal-grid .ledger-day:hover {
+  background: #e2f6ff;
+}
+
+/* 서월 계정 테마: 옥색 #83dcb7 바탕 */
+html body[data-palette="jade"] {
+  --main: #83dcb7;
+  --main-2: #b3ead3;
+  --main-deep: #22876a;
+  --main-soft: #d5f4e7;
+  --main-tint: #eefaf5;
+  --main-tint-2: #f6fcf9;
+  --minus: #22876a;
+  --pk-50: #f6fcf9;
+  --pk-100: #eefaf5;
+  --pk-200: #d5f4e7;
+  --pk-300: #b3ead3;
+  --pk-ink: #1c7058;
+}
+body[data-palette="jade"] .primary:hover {
+  background: #1b6f56;
+  border-color: #1b6f56;
+}
+body[data-palette="jade"] .tablewrap tbody tr:hover > td,
+body[data-palette="jade"]
+  .calendar
+  tbody
+  tr:not(.sumrow):hover
+  > td:nth-child(n),
+body[data-palette="jade"] .ledger-cal-grid .ledger-day:hover {
+  background: #e0f6ec;
+}
+
+/* 허브링 계정 테마: 연보라 #dabefd 바탕 */
+html body[data-palette="lavender"] {
+  --main: #c39cfb;
+  --main-2: #dabefd;
+  --main-deep: #7d4fd0;
+  --main-soft: #ece0fe;
+  --main-tint: #f6f0ff;
+  --main-tint-2: #fbf8ff;
+  --minus: #7d4fd0;
+  --pk-50: #fbf8ff;
+  --pk-100: #f6f0ff;
+  --pk-200: #ece0fe;
+  --pk-300: #dabefd;
+  --pk-ink: #6639b5;
+}
+body[data-palette="lavender"] .primary:hover {
+  background: #6a3fb8;
+  border-color: #6a3fb8;
+}
+body[data-palette="lavender"] .tablewrap tbody tr:hover > td,
+body[data-palette="lavender"]
+  .calendar
+  tbody
+  tr:not(.sumrow):hover
+  > td:nth-child(n),
+body[data-palette="lavender"] .ledger-cal-grid .ledger-day:hover {
+  background: #efe5fe;
+}
+
+/* sky: 버튼도 고유색 그대로, 글자는 진한 색 */
+body[data-palette="sky"] .deliver-cta,
+body[data-palette="sky"] .deliver-cta:hover,
+body[data-palette="sky"] .primary,
+body[data-palette="sky"] .primary:hover {
+  background: #d6f4ff;
+  border-color: #d6f4ff;
+  color: #1d5673;
+}
+body[data-palette="sky"] .primary:hover,
+body[data-palette="sky"] .deliver-cta:hover {
+  filter: brightness(0.96);
+}
+body[data-palette="sky"] .deliver-cta .cta-sub,
+body[data-palette="sky"] .deliver-cta .cta-title {
+  color: #1d5673;
+}
+body[data-palette="sky"] .cta-plus {
+  background: #ffffff80;
+  box-shadow: inset 0 0 0 1.5px #1d567340;
+}
+body[data-palette="sky"] .cta-plus svg {
+  stroke: #1d5673;
+}
+
+/* jade: 버튼도 고유색 그대로, 글자는 진한 색 */
+body[data-palette="jade"] .deliver-cta,
+body[data-palette="jade"] .deliver-cta:hover,
+body[data-palette="jade"] .primary,
+body[data-palette="jade"] .primary:hover {
+  background: #83dcb7;
+  border-color: #83dcb7;
+  color: #134e3b;
+}
+body[data-palette="jade"] .primary:hover,
+body[data-palette="jade"] .deliver-cta:hover {
+  filter: brightness(0.96);
+}
+body[data-palette="jade"] .deliver-cta .cta-sub,
+body[data-palette="jade"] .deliver-cta .cta-title {
+  color: #134e3b;
+}
+body[data-palette="jade"] .cta-plus {
+  background: #ffffff80;
+  box-shadow: inset 0 0 0 1.5px #134e3b40;
+}
+body[data-palette="jade"] .cta-plus svg {
+  stroke: #134e3b;
+}
+
+/* lavender: 버튼도 고유색 그대로, 글자는 진한 색 */
+body[data-palette="lavender"] .deliver-cta,
+body[data-palette="lavender"] .deliver-cta:hover,
+body[data-palette="lavender"] .primary,
+body[data-palette="lavender"] .primary:hover {
+  background: #dabefd;
+  border-color: #dabefd;
+  color: #4b2a86;
+}
+body[data-palette="lavender"] .primary:hover,
+body[data-palette="lavender"] .deliver-cta:hover {
+  filter: brightness(0.96);
+}
+body[data-palette="lavender"] .deliver-cta .cta-sub,
+body[data-palette="lavender"] .deliver-cta .cta-title {
+  color: #4b2a86;
+}
+body[data-palette="lavender"] .cta-plus {
+  background: #ffffff80;
+  box-shadow: inset 0 0 0 1.5px #4b2a8640;
+}
+body[data-palette="lavender"] .cta-plus svg {
+  stroke: #4b2a86;
+}
+
+/* sky: 할당량 표시(완료, 진행 막대 등)도 고유색 */
+html body[data-palette="sky"] {
+  --done: #d6f4ff;
+  --done-mid: #d6f4ff;
+  --done-deep: #2f84ad;
+  --done-soft: #e6f8ff;
+  --done-tint: #f3fbff;
+  --plus: #2f84ad;
+}
+
+/* jade: 할당량 표시(완료, 진행 막대 등)도 고유색 */
+html body[data-palette="jade"] {
+  --done: #83dcb7;
+  --done-mid: #83dcb7;
+  --done-deep: #22876a;
+  --done-soft: #d5f4e7;
+  --done-tint: #eefaf5;
+  --plus: #22876a;
+}
+
+/* lavender: 할당량 표시(완료, 진행 막대 등)도 고유색 */
+html body[data-palette="lavender"] {
+  --done: #dabefd;
+  --done-mid: #dabefd;
+  --done-deep: #7d4fd0;
+  --done-soft: #ece0fe;
+  --done-tint: #f6f0ff;
+  --plus: #7d4fd0;
+}
+
+/* 규민·서월·허브링: 연한 바탕 위에서도 보이게 같은 흰 원 */
+body[data-palette="sky"] .deliver-cta::before,
+body[data-palette="jade"] .deliver-cta::before,
+body[data-palette="lavender"] .deliver-cta::before {
+  background: #ffffffb3;
+  box-shadow: 0 0 0 26px #ffffff66;
+}
+body[data-palette="sky"] .deliver-cta::after,
+body[data-palette="jade"] .deliver-cta::after,
+body[data-palette="lavender"] .deliver-cta::after {
+  background: #ffffff99;
+  box-shadow: inset 0 0 0 1.5px #ffffff;
+}
+body[data-palette="sky"] .cta-plus,
+body[data-palette="jade"] .cta-plus,
+body[data-palette="lavender"] .cta-plus {
+  background: #fff;
+}
+
+/* jade: 색을 부드럽게 (12-18 수정) */
+html body[data-palette="jade"] {
+  --main: #a2e5c9;
+  --main-2: #c1eedb;
+  --main-deep: #4a9e80;
+  --main-soft: #daf4e9;
+  --main-tint: #ecfaf4;
+  --main-tint-2: #f6fdfa;
+  --done: #a2e5c9;
+  --done-mid: #a2e5c9;
+  --done-deep: #4a9e80;
+  --done-soft: #daf4e9;
+  --done-tint: #ecfaf4;
+  --plus: #4a9e80;
+  --minus: #4a9e80;
+  --pk-50: #f6fdfa;
+  --pk-100: #ecfaf4;
+  --pk-200: #daf4e9;
+  --pk-300: #c1eedb;
+  --pk-ink: #24604a;
+}
+body[data-palette="jade"] .deliver-cta,
+body[data-palette="jade"] .deliver-cta:hover,
+body[data-palette="jade"] .primary,
+body[data-palette="jade"] .primary:hover {
+  background: #aee8d0;
+  border-color: #aee8d0;
+  color: #24604a;
+}
+
+/* lavender: 색을 부드럽게 (12-18 수정) */
+html body[data-palette="lavender"] {
+  --main: #e3cefe;
+  --main-2: #ecdefe;
+  --main-deep: #9677c9;
+  --main-soft: #f4ecfe;
+  --main-tint: #f9f5ff;
+  --main-tint-2: #fcfaff;
+  --done: #e3cefe;
+  --done-mid: #e3cefe;
+  --done-deep: #9677c9;
+  --done-soft: #f4ecfe;
+  --done-tint: #f9f5ff;
+  --plus: #9677c9;
+  --minus: #9677c9;
+  --pk-50: #fcfaff;
+  --pk-100: #f9f5ff;
+  --pk-200: #f4ecfe;
+  --pk-300: #ecdefe;
+  --pk-ink: #523a80;
+}
+body[data-palette="lavender"] .deliver-cta,
+body[data-palette="lavender"] .deliver-cta:hover,
+body[data-palette="lavender"] .primary,
+body[data-palette="lavender"] .primary:hover {
+  background: #e7d5fe;
+  border-color: #e7d5fe;
+  color: #523a80;
+}
+
 /* ===== 루미티 다크 모드: 사이드바 아래 버튼으로 켜고 꺼요 (body[data-mode="dark"]) ===== */
 html:has(body[data-mode="dark"]) {
   background: #17161a;

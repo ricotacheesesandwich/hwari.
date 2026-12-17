@@ -15,6 +15,13 @@ import { calcView, bindCalc } from "./calc.js";
 const PROFIT_USERS = ["일리아나"];
 // 계산기 메뉴는 이 계정들에게 보여요
 const CALC_USERS = ["일리아나", "로로"];
+// 사람별 테마 색. 여기 없는 계정은 기본 분홍이에요
+const USER_PALETTE = {
+  로로: "green",
+  규민: "sky",
+  서월: "jade",
+  허브링: "lavender",
+};
 // 다크 모드 전환 버튼은 이 계정들에게 보여요. 고른 모드는 이 브라우저에 기억해요
 const DARK_USERS = ["루미티"];
 const MODE_KEY = "hwali-mode";
@@ -1971,9 +1978,7 @@ const dateLabel = (d) =>
 function render() {
   document.body.dataset.palette = ["바엘리사", "관리자 4"].includes(me?.name)
     ? "cb"
-    : me?.name === "로로"
-      ? "green"
-      : "base";
+    : USER_PALETTE[me?.name] || "base";
   document.body.dataset.mode = darkOn() ? "dark" : "light";
   if (!me) return login();
   recompute();
