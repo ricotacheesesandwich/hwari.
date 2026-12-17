@@ -21,6 +21,7 @@ const USER_PALETTE = {
   규민: "sky",
   서월: "jade",
   허브링: "lavender",
+  루미티: "mauve",
 };
 // 다크 모드 전환 버튼은 이 계정들에게 보여요. 고른 모드는 이 브라우저에 기억해요
 const DARK_USERS = ["루미티"];
@@ -2475,9 +2476,16 @@ function bind() {
       render();
     };
   if ($("#modeToggle"))
-    $("#modeToggle").onclick = () => {
-      localStorage.setItem(MODE_KEY, darkOn() ? "light" : "dark");
-      render();
+    $("#modeToggle").onclick = (ev) => {
+      // 화면을 다시 그리지 않고 색만 바꿔서, 스위치와 화면 색이 부드럽게 넘어가요
+      const on = !darkOn(),
+        b = document.body;
+      localStorage.setItem(MODE_KEY, on ? "dark" : "light");
+      ev.currentTarget.setAttribute("aria-checked", String(on));
+      b.classList.add("mode-anim");
+      b.dataset.mode = on ? "dark" : "light";
+      clearTimeout(b._modeT);
+      b._modeT = setTimeout(() => b.classList.remove("mode-anim"), 700);
     };
   if ($("#logout"))
     $("#logout").onclick = async () => {

@@ -6771,6 +6771,90 @@ body[data-palette="lavender"] .cta-fizz i {
   box-shadow: inset 0 0 0 1.5px #9677c966;
 }
 
+/* 루미티 계정 테마: 채도 낮은 연보라 */
+html body[data-palette="mauve"] {
+  --main: #a99bcc;
+  --main-2: #cfc6e4;
+  --main-deep: #7f6fa8;
+  --main-soft: #e4dff0;
+  --main-tint: #f3f0f8;
+  --main-tint-2: #f9f7fc;
+  --done: #a99bcc;
+  --done-mid: #a99bcc;
+  --done-deep: #6e5f98;
+  --done-soft: #e4dff0;
+  --done-tint: #f3f0f8;
+  --plus: #6e5f98;
+  --minus: #7f6fa8;
+  --pk-50: #f9f7fc;
+  --pk-100: #f1edf7;
+  --pk-200: #e4dff0;
+  --pk-300: #cfc6e4;
+  --pk-ink: #5f5189;
+}
+body[data-palette="mauve"] .primary:hover {
+  background: #6c5d95;
+  border-color: #6c5d95;
+}
+body[data-palette="mauve"] .tablewrap tbody tr:hover > td,
+body[data-palette="mauve"]
+  .calendar
+  tbody
+  tr:not(.sumrow):hover
+  > td:nth-child(n),
+body[data-palette="mauve"] .ledger-cal-grid .ledger-day:hover {
+  background: #ede8f5;
+}
+
+/* 다크 모드로 넘어갈 때 색이 부드럽게 바뀌어요 (토글을 누른 순간에만) */
+body.mode-anim,
+body.mode-anim *,
+body.mode-anim *::before,
+body.mode-anim *::after {
+  transition:
+    background-color 0.5s ease,
+    color 0.5s ease,
+    border-color 0.5s ease,
+    fill 0.5s ease,
+    stroke 0.5s ease,
+    box-shadow 0.5s ease !important;
+}
+html:has(body.mode-anim) {
+  transition: background-color 0.5s ease;
+}
+/* 토글 스위치: 손잡이가 살짝 늘어났다가 미끄러지듯 넘어가요 */
+.mode-switch .ms-track {
+  transition: background-color 0.35s ease;
+}
+.mode-switch .ms-knob {
+  transition:
+    transform 0.4s cubic-bezier(0.34, 1.4, 0.5, 1),
+    width 0.2s ease;
+}
+.mode-switch:active .ms-knob {
+  width: 20px;
+}
+.mode-switch[aria-checked="true"]:active .ms-knob {
+  transform: translateX(12px);
+}
+.mode-switch .ms-label svg {
+  transition: transform 0.5s ease;
+}
+.mode-switch[aria-checked="true"] .ms-label svg {
+  transform: rotate(-25deg);
+}
+body.mode-anim .mode-switch .ms-knob {
+  transition:
+    transform 0.4s cubic-bezier(0.34, 1.4, 0.5, 1),
+    width 0.2s ease,
+    background-color 0.5s ease !important;
+}
+body.mode-anim .mode-switch .ms-label svg {
+  transition:
+    transform 0.5s ease,
+    color 0.5s ease !important;
+}
+
 /* ===== 루미티 다크 모드: 사이드바 아래 버튼으로 켜고 꺼요 (body[data-mode="dark"]) ===== */
 html:has(body[data-mode="dark"]) {
   background: #17161a;
@@ -6823,6 +6907,28 @@ html body[data-mode="dark"] {
   --shadow-soft: 0 1px 2px #0006, 0 10px 28px -16px #000c;
   background: var(--bg);
   color: var(--ink);
+}
+/* 루미티(연보라 테마) 다크 모드 */
+html body[data-mode="dark"][data-palette="mauve"] {
+  --main: #a597cc;
+  --main-2: #5f5480;
+  --main-deep: #8676b4;
+  --main-soft: #3a3350;
+  --main-tint: #252131;
+  --main-tint-2: #1f1c28;
+  --done: #a597cc;
+  --done-mid: #a597cc;
+  --done-deep: #cdbff0;
+  --done-soft: #35304a;
+  --done-tint: #221f2c;
+  --plus: #cdbff0;
+  --minus: #d6a6c6;
+  --pk-50: #1f1c28;
+  --pk-100: #2a2638;
+  --pk-200: #3a3350;
+  --pk-300: #4c4369;
+  --pk-ink: #cdbff0;
+  --hover-row: #2a2638;
 }
 /* 영수증 종이는 다크 모드에서도 밝은 종이 그대로 */
 body[data-mode="dark"] .rc {
