@@ -2884,7 +2884,12 @@ function openLedger() {
     },
   );
 }
-const DISHES = ["만새기 민트 스테이크", "새알피자", "짬"];
+const DISHES = [
+  "만새기 민트 스테이크",
+  "새알피자",
+  "다금바리 해초 피시 버거",
+  "짬",
+];
 function openCooking() {
   if (!cook()) return;
   modal(
