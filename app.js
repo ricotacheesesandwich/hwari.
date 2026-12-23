@@ -8,6 +8,7 @@ import {
   plus,
   calculate,
   rule,
+  isHoliday,
 } from "./engine.js";
 import { profitView, bindProfit } from "./profit.js";
 import { calcView, bindCalc } from "./calc.js";
@@ -316,6 +317,7 @@ function dataSig() {
   }
 }
 function covered(name, day) {
+  if (isHoliday(day)) return false;
   const h = historical(name, day),
     model = models[name],
     r = model?.rows[day],
@@ -381,6 +383,7 @@ function state(m, d) {
       : ["future", "–", "기존 미체크 · 이자 미소급"];
   if (d < operationStart) return ["future", "·", "운영 시작 전"];
   if (d < start) return ["future", "·", "이전 기록 없음 · 이자 미소급"];
+  if (isHoliday(d)) return ["future holiday", "휴", "휴일 · 납품 없음"];
   if (d > today()) {
     const f = model.future?.find((x) => x.day === d);
     return f && total(f.covered) > 0
@@ -418,13 +421,14 @@ function hasGift(name, day) {
 }
 function calendar() {
   const days = Array.from({ length: 28 }, (_, i) => shift(period, i)),
+    workCount = days.filter((d) => !isHoliday(d)).length,
     members = showMembers();
   let html = `<div class="tablewrap cal-wrap"><table class="calendar" data-stamp="c${period}${members.length}"><thead><tr><th>담당자</th><th>완료·선납 일수</th><th>달성률</th><th>진행 현황</th>${days.map((d) => `<th class="${d === today() ? "tcol-h" : ""}">${Number(d.slice(5, 7))}/${Number(d.slice(8))}<small>${["일", "월", "화", "수", "목", "금", "토"][new Date(d + "T00:00Z").getUTCDay()]}</small></th>`).join("")}</tr></thead><tbody>`;
   let ri = 0;
   for (const m of members) {
     ri++;
     const n = days.filter((d) => covered(m.name, d)).length,
-      p = (n / 28) * 100;
+      p = (n / workCount) * 100;
     html += `<tr><td>${m.name}</td><td>${n}일</td><td>${p.toFixed(1)}%</td><td>${progress(p)}</td>${days
       .map((d, j) => {
         const [c, mark, t] = state(m, d);
@@ -436,21 +440,26 @@ function calendar() {
     for (const [label, fn] of [
       [
         "일별 완료 인원",
-        (d) => members.filter((m) => covered(m.name, d)).length + "명",
+        (d) =>
+          isHoliday(d)
+            ? "휴일"
+            : members.filter((m) => covered(m.name, d)).length + "명",
       ],
       [
         "일별 달성률",
         (d) =>
-          Math.round(
-            (members.filter((m) => covered(m.name, d)).length / 11) * 100,
-          ) + "%",
+          isHoliday(d)
+            ? "–"
+            : Math.round(
+                (members.filter((m) => covered(m.name, d)).length / 11) * 100,
+              ) + "%",
       ],
     ])
       html += `<tr class="sumrow"><td colspan="4">${label}</td>${days.map((d) => `<td class="${d === today() ? "tcol-s" : ""}">${fn(d)}</td>`).join("")}</tr>`;
   }
   return (
     html +
-    '</tbody></table></div><div class="legend cal-legend"><span class="ck ok"><i>✓</i>완료</span><span class="ck wait"><i>✓</i>확인 대기</span><span class="ck carry"><i>✓</i>이월 확인 대기</span><span class="ck late-done"><i>✓</i>지각 완료</span><span class="ck late"><i>!</i>기한 초과</span><span class="ck partial"><i>◐</i>부분 납품</span><span class="ck pre"><i>✓</i>이월 예정</span><span class="ck miss"><i>–</i>미납품</span><span class="ck future"><i>·</i>예정</span><span><b class="gift-star">★</b> 기부</span><span class="cal-hint">칸을 누르면 하루 내역서 · 표는 잡고 좌우로 끌 수 있어요</span></div>'
+    '</tbody></table></div><div class="legend cal-legend"><span class="ck ok"><i>✓</i>완료</span><span class="ck wait"><i>✓</i>확인 대기</span><span class="ck carry"><i>✓</i>이월 확인 대기</span><span class="ck late-done"><i>✓</i>지각 완료</span><span class="ck late"><i>!</i>기한 초과</span><span class="ck partial"><i>◐</i>부분 납품</span><span class="ck pre"><i>✓</i>이월 예정</span><span class="ck miss"><i>–</i>미납품</span><span class="ck future"><i>·</i>예정</span><span class="ck future"><i>휴</i>휴일</span><span><b class="gift-star">★</b> 기부</span><span class="cal-hint">칸을 누르면 하루 내역서 · 표는 잡고 좌우로 끌 수 있어요</span></div>'
   );
 }
 function defaultPeriod() {
@@ -831,7 +840,7 @@ function overview() {
     (m) => models[m.name].rows[today()]?.onTime,
   ).length;
   return (
-    `<section class="today-row admin-today"><div class="admin-lead"><h2>매일의 납품, 한눈에.</h2><p class="muted">한국 시간 자정 마감 · 납품 시간과 실물 확인 시간을 별도로 기록합니다.</p><div class="metrics">${metric("총 납품 인원", "11명", "재료 납품자")}${metric("오늘 할당량 완료", done + " / 11명", "기한 내 수량 충족")}${metric("하루 납품 달성률", ((done / 11) * 100).toFixed(1) + "%", "오늘 기본량 및 이자 충족 인원")}${metric("실물 확인 대기", active().filter(pending).length + "건", "전체 미확인 재료 기록")}</div></div>${timeBlock()}</section>` +
+    `<section class="today-row admin-today"><div class="admin-lead"><h2>매일의 납품, 한눈에.</h2><p class="muted">한국 시간 자정 마감 · 납품 시간과 실물 확인 시간을 별도로 기록합니다.</p><div class="metrics">${metric("총 납품 인원", "11명", "재료 납품자")}${metric("오늘 할당량 완료", isHoliday(today()) ? "휴일" : done + " / 11명", isHoliday(today()) ? "오늘은 납품을 받지 않아요" : "기한 내 수량 충족")}${metric("하루 납품 달성률", isHoliday(today()) ? "–" : ((done / 11) * 100).toFixed(1) + "%", isHoliday(today()) ? "휴일은 달성률에서 빠져요" : "오늘 기본량 및 이자 충족 인원")}${metric("실물 확인 대기", active().filter(pending).length + "건", "전체 미확인 재료 기록")}</div></div>${timeBlock()}</section>` +
     panel(
       "일일 납품 완료 체크리스트",
       period + " ~ " + shift(period, 27) + " · 날짜별 칸을 클릭하여 확인",
@@ -855,7 +864,7 @@ function dailyTable() {
         st = state(m, today());
       return [
         m.name,
-        list(ruleNow(m).base),
+        isHoliday(today()) ? "휴일" : list(ruleNow(m).base),
         list(r?.remaining),
         badge(
           st[2].split(" · ")[0],
@@ -873,8 +882,12 @@ function quota(m) {
   for (const old of model.all.filter((x) => x.day < today()))
     for (const [k, v] of Object.entries(old.remaining)) plus(overdue, k, v);
   const ks = ITEMS.filter((k) => r.required[k] || overdue[k] || model.pool[k]);
-  if (!ks.length) return '<p class="empty">오늘 납품할 재료가 없습니다.</p>';
-  return `<div class="quota">${ks
+  const rest = isHoliday(today())
+    ? '<p class="muted">오늘은 납품 휴일이에요. 할당량과 이자가 붙지 않아요.</p>'
+    : "";
+  if (!ks.length)
+    return rest || '<p class="empty">오늘 납품할 재료가 없습니다.</p>';
+  return `${rest}<div class="quota">${ks
     .map((k) => {
       const req = r.required[k] || 0,
         left = (r.remaining[k] || 0) + (overdue[k] || 0),
@@ -948,6 +961,7 @@ function personalCalendar(m) {
     late: "기한 초과",
     miss: "미납품",
     future: "예정",
+    "future holiday": "휴일",
   };
   return `<div class="month-summary"><strong>${Number(first.slice(5, 7))}월 완료·선납 ${n}일</strong><span class="muted">날짜를 선택하면 납품 시각과 상세 기록을 확인할 수 있습니다.</span></div><div class="month-grid dot-cal ${stampOnce("p" + m.name + first)}">${["일", "월", "화", "수", "목", "금", "토"].map((w, i) => `<div class="weekday ${i === 0 || i === 6 ? "weekend" : ""}">${w}</div>`).join("")}${Array.from(
     { length: Math.ceil((offset + count) / 7) * 7 },
@@ -967,11 +981,11 @@ function personalCalendar(m) {
               ? "운영 전"
               : labels[c],
         amount = r ? total(r.filled) : f ? total(f.covered) : 0;
-      return `<button class="month-day ${c} ${c === "late" && mark === "✓" ? "late-done" : ""} ${d < today() ? "past" : ""} ${d === today() ? "is-today" : ""}" style="--i:${i}" data-detail="${m.name}|${d}" title="${esc(desc)}" aria-label="${d} ${esc(desc)}"><span class="day-top"><strong>${Number(d.slice(8))}</strong>${d === today() ? '<span class="today-label">오늘</span>' : ""}</span><span class="day-state"><b aria-hidden="true">${mark}</b><span class="state-label">${label}</span>${hasGift(m.name, d) ? '<span class="gift-star" title="기부">★</span>' : ""}</span>${amount ? `<span class="day-amount">${fmt(amount)}개 충당</span>` : ""}</button>`;
+      return `<button class="month-day ${c} ${c === "late" && mark === "✓" ? "late-done" : ""} ${d < today() ? "past" : ""} ${d === today() ? "is-today" : ""}" style="--i:${i}" data-detail="${m.name}|${d}" title="${esc(desc)}" aria-label="${d} ${esc(desc)}"><span class="day-top"><strong>${Number(d.slice(8))}</strong>${d === today() ? '<span class="today-label">오늘</span>' : ""}</span><span class="day-state"><b aria-hidden="true"${isHoliday(d) ? ' style="visibility:visible"' : ""}>${mark}</b><span class="state-label">${label}</span>${hasGift(m.name, d) ? '<span class="gift-star" title="기부">★</span>' : ""}</span>${amount ? `<span class="day-amount">${fmt(amount)}개 충당</span>` : ""}</button>`;
     },
   ).join(
     "",
-  )}</div><div class="legend dot-legend"><span class="cal-key ok"><i>✓</i>완료</span><span class="cal-key wait"><i>✓</i>확인 대기</span><span class="cal-key carry"><i>✓</i>이월 확인 대기</span><span class="cal-key pre"><i>✓</i>이월 예정</span><span class="cal-key partial"><i>◐</i>부분 납품</span><span class="cal-key late late-done"><i>✓</i>지각 완료</span><span class="cal-key late"><i>!</i>기한 초과</span><span class="cal-key miss"><i>–</i>미납품</span><span class="cal-key none"><i>·</i>기록 없음</span><span><b class="gift-star">★</b> 기부</span></div>`;
+  )}</div><div class="legend dot-legend"><span class="cal-key ok"><i>✓</i>완료</span><span class="cal-key wait"><i>✓</i>확인 대기</span><span class="cal-key carry"><i>✓</i>이월 확인 대기</span><span class="cal-key pre"><i>✓</i>이월 예정</span><span class="cal-key partial"><i>◐</i>부분 납품</span><span class="cal-key late late-done"><i>✓</i>지각 완료</span><span class="cal-key late"><i>!</i>기한 초과</span><span class="cal-key miss"><i>–</i>미납품</span><span class="cal-key none"><i>·</i>기록 없음</span><span class="cal-key none"><i>휴</i>휴일</span><span><b class="gift-star">★</b> 기부</span></div>`;
 }
 function monthControl() {
   return `<div class="actions month-controls"><button data-month="-1" aria-label="이전 달">‹</button><strong>${personalMonth.slice(0, 4)}년 ${Number(personalMonth.slice(5, 7))}월</strong><button data-month="1" aria-label="다음 달">›</button><button data-month="today" class="small">오늘</button></div>`;
@@ -983,9 +997,10 @@ function personal() {
   const m = own(),
     model = models[m.name],
     days = Array.from({ length: 28 }, (_, i) => shift(period, i)),
-    n = days.filter((d) => covered(m.name, d)).length;
+    n = days.filter((d) => covered(m.name, d)).length,
+    workCount = days.filter((d) => !isHoliday(d)).length;
   return (
-    `<section class="today-row"><div class="today-pair"><button type="button" class="deliver-cta" id="openDelivery"><span class="cta-fizz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="cta-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cta-title">납품하기</span><span class="cta-sub">재료와 수량을 넣으면 지금 시각으로 기록돼요</span></button><div class="today-quota"><h2 class="section-label">오늘의 할당량</h2>${quota(m)}</div></div>${timeBlock()}</section><section class="lower-row"><div class="lower-main">${panel("나의 납품 출석표", "", personalCalendar(m), monthControl())}</div><aside class="stats" aria-label="나의 납품 요약"><h2>한눈에 보기</h2>${stat('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', "rose", "오늘 남은 수량", "이전 미납 · 오늘 이자 포함", fmt(total(model.remaining)), "개")}${stat('<path d="M5 12.5l4.5 4.5L19 7.5"/>', "pale", "기간 완료·선납", ((n / 28) * 100).toFixed(1) + "% 달성 · 28일 기준", n, "일")}${stat('<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', "ink", "이월 잔량", list(model.pool), fmt(total(model.pool)), "개")}${stat('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', "soft", "누적 기부량", list(model.donations), fmt(total(model.donations)), "개")}</aside></section>` +
+    `<section class="today-row"><div class="today-pair"><button type="button" class="deliver-cta" id="openDelivery"><span class="cta-fizz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="cta-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cta-title">납품하기</span><span class="cta-sub">${isHoliday(today()) ? "오늘은 납품 휴일이라 받지 않아요" : "재료와 수량을 넣으면 지금 시각으로 기록돼요"}</span></button><div class="today-quota"><h2 class="section-label">오늘의 할당량</h2>${quota(m)}</div></div>${timeBlock()}</section><section class="lower-row"><div class="lower-main">${panel("나의 납품 출석표", "", personalCalendar(m), monthControl())}</div><aside class="stats" aria-label="나의 납품 요약"><h2>한눈에 보기</h2>${stat('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', "rose", "오늘 남은 수량", "이전 미납 · 오늘 이자 포함", fmt(total(model.remaining)), "개")}${stat('<path d="M5 12.5l4.5 4.5L19 7.5"/>', "pale", "기간 완료·선납", ((n / workCount) * 100).toFixed(1) + `% 달성 · ${workCount}일 기준`, n, "일")}${stat('<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', "ink", "이월 잔량", list(model.pool), fmt(total(model.pool)), "개")}${stat('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', "soft", "누적 기부량", list(model.donations), fmt(total(model.donations)), "개")}</aside></section>` +
     panel(
       "나의 기부 내역",
       "기부한 재료의 누적 수량과 날짜별 기록",
@@ -1167,6 +1182,8 @@ function openDelivery(initial = {}) {
     model = models[m.name],
     items = deliveryItems(m, model);
   if (today() < start) return notify("운영 시작 전입니다.");
+  if (isHoliday(today()))
+    return notify("오늘은 납품 휴일이에요. 납품을 받지 않아요.");
   const pick = items.includes(initial.item) ? initial.item : items[0];
   modal(
     "납품하기",
@@ -1279,6 +1296,8 @@ async function submitPersonal(entry, mode, expectedLeft, button) {
     if (!deliveryItems(m, model).includes(entry.item))
       throw Error("현재 납품 가능한 재료가 아닙니다.");
     if (today() < start) throw Error("운영 시작 전입니다.");
+    if (isHoliday(today()))
+      throw Error("오늘은 납품 휴일이에요. 납품을 받지 않아요.");
     const submittedDay = today(),
       left = model.remaining[entry.item] || 0;
     if (left !== expectedLeft) {
@@ -2223,6 +2242,8 @@ function detail(name, day) {
   const h = historical(name, day);
   if (h) {
     content = `<article class="receipt"><h3>기존 출석표 기록</h3><p>${esc(name)} · ${day}</p>${badge(h.checked ? "✓ 완료" : "기존 미체크", h.checked ? "ok" : "")}<p class="muted">기존 출석표의 완료 기록입니다. 실제 수량과 시각은 이전되지 않았습니다.</p></article>`;
+  } else if (isHoliday(day) && !rows.length) {
+    content = `<article class="receipt"><h3>납품 휴일</h3><p>${esc(name)} · ${day}</p>${badge("휴일")}<p class="muted">납품을 받지 않는 날이에요. 할당량과 이자가 붙지 않고, 이전에 밀린 수량은 그대로 남아 있어요.</p></article>`;
   } else if (r) {
     const materialKeys = ITEMS.filter(
       (k) => r.required[k] || r.submitted[k] || r.donated[k] || r.carried[k],

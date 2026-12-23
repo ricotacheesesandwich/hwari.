@@ -54,7 +54,13 @@ for (const m of MEMBERS) {
       penalty: m.team === "새알·버섯" ? { ...m.penalty } : { ...PENALTY_1217 },
     });
 }
+// 납품 휴일(한국 시간). 이 날은 납품을 받지 않고, 할당량도 이자도 붙지 않아요.
+// 휴일 전부터 밀린 수량은 그대로 남고, 휴일이 끝난 첫 납품일부터 이자가 다시 붙어요.
+// 날짜를 바꿀 때는 Supabase의 hwari_submit 함수에 있는 v_holidays도 똑같이 바꿔야 해요.
+const HOLIDAYS = ["2026-12-23", "2026-12-24", "2026-12-25"];
+const isHoliday = (day) => HOLIDAYS.includes(day);
 function rule(member, day) {
+  if (isHoliday(day)) return { base: {}, penalty: {} };
   let r = { base: member.base, penalty: member.penalty };
   for (const c of member.changes || []) if (day >= c.from) r = c;
   return r;
@@ -82,7 +88,9 @@ function calculate(member, events, start, asof = kdate(), forecast = 31) {
     donations = {},
     details = {},
     all = [];
-  let yesterday = null;
+  // owing: 전 납품일을 못 채워서 다음 납품일에 이자가 붙는 상태. 휴일 동안은 그대로 이어져요.
+  let owing = false,
+    lastWork = null;
   if (start > asof)
     return { rows, pool, donations, details, all, remaining: {} };
   const active = events
@@ -116,7 +124,7 @@ function calculate(member, events, start, asof = kdate(), forecast = 31) {
   }
   for (let d = start; d <= asof; d = shift(d, 1)) {
     const rl = rule(member, d),
-      penalty = yesterday?.missed ? clone(rl.penalty) : {},
+      penalty = owing ? clone(rl.penalty) : {},
       required = clone(rl.base);
     for (const [k, v] of Object.entries(penalty)) plus(required, k, v);
     const r = {
@@ -156,9 +164,16 @@ function calculate(member, events, start, asof = kdate(), forecast = 31) {
       }
       details[e.id] = { applied, surplus: left, mode: e.mode };
     }
+    if (isHoliday(d)) {
+      r.holiday = true;
+      // 휴일 사이에 관리자가 밀린 수량을 정리해 주면 이자가 붙지 않아요
+      owing = owing && total(lastWork.remaining) > 0;
+      continue;
+    }
     r.onTime = !total(r.remaining);
     r.missed = d < asof && !r.onTime;
-    yesterday = r;
+    owing = !r.onTime;
+    lastWork = r;
   }
   const remaining = {};
   for (const r of all)
@@ -168,7 +183,7 @@ function calculate(member, events, start, asof = kdate(), forecast = 31) {
   for (let i = 1; i <= forecast; i++) {
     const day = shift(asof, i),
       rl = rule(member, day),
-      penalty = i === 1 && !yesterday.onTime ? clone(rl.penalty) : {},
+      penalty = owing ? clone(rl.penalty) : {},
       required = clone(rl.base),
       covered = {};
     for (const [k, v] of Object.entries(penalty)) plus(required, k, v);
@@ -180,8 +195,19 @@ function calculate(member, events, start, asof = kdate(), forecast = 31) {
       }
     }
     future.push({ day, required, covered, penalty });
+    if (!isHoliday(day)) owing = false;
   }
   return { rows, pool, donations, details, all, remaining, future };
 }
 
-export { MEMBERS, ITEMS, kdate, shift, total, plus, calculate, rule };
+export {
+  MEMBERS,
+  ITEMS,
+  kdate,
+  shift,
+  total,
+  plus,
+  calculate,
+  rule,
+  isHoliday,
+};
