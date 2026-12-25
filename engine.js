@@ -78,9 +78,9 @@ for (const m of MEMBERS) {
       penalty: {},
     });
 }
-// 한 번만 적용하는 특수 규칙. 채고애의 12/22까지 밀린 수량에 코코아콩 4,000개를 더해요.
+// 한 번만 적용하는 특수 규칙. 채고애의 12/22까지 밀린 수량에 코코아콩 4,000개를 더하고 빵 이자는 없애요.
 // Supabase의 hwari_submit에도 똑같이 들어 있어요.
-const EXTRA_DUE = { "채고애|2026-12-22": { 코코아콩: 4000 } };
+const EXTRA_DUE = { "채고애|2026-12-22": { 코코아콩: 4000, 빵: 0 } };
 // 하루 지각비. 이 날짜의 지각분부터 재료 이자 대신 걷어요. Supabase의 hwari_fee_claim과 같아야 해요.
 const LATE_FEE = 1500000,
   LATE_FEE_FROM = "2026-12-26";
@@ -185,8 +185,7 @@ function calculate(member, events, start, asof = kdate(), forecast = 31) {
     const rl = rule(member, d),
       penalty = owing ? clone(rl.penalty) : {},
       required = clone(rl.base);
-    for (const [k, v] of Object.entries(EXTRA_DUE[member.name + "|" + d] || {}))
-      plus(penalty, k, v);
+    Object.assign(penalty, EXTRA_DUE[member.name + "|" + d]);
     for (const [k, v] of Object.entries(penalty)) plus(required, k, v);
     const r = {
       day: d,
