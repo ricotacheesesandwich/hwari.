@@ -80,13 +80,31 @@ const $ = (s) => document.querySelector(s),
       .filter(([, v]) => v > 0)
       .map(([k, v]) => `${lbl(k, day)} ${fmt(v)}개`)
       .join(" · ") || "없음";
-// 12/17부터 화면에 보이는 재료 이름만 바뀌어요. 저장되는 값은 그대로 민트, 만새기예요.
-const RENAME_FROM = "2026-12-17",
-  RENAME = { 민트: "해초", 만새기: "다금바리" };
+// 화면에 보이는 재료 이름만 날짜에 따라 바뀌어요. 저장되는 값은 그대로 민트, 만새기, 새알, 버섯이에요.
+// 최신 날짜가 위로 오게 적어 주세요.
+const RENAMES = [
+  [
+    "2026-12-26",
+    { 만새기: "철갑상어", 민트: "발광버섯", 새알: "선인장", 버섯: "잣" },
+  ],
+  ["2026-12-17", { 만새기: "다금바리", 민트: "해초" }],
+];
 function lbl(item, day) {
   const d = day || today();
-  return (d >= RENAME_FROM && RENAME[item]) || item;
+  return RENAMES.find(([from]) => d >= from)?.[1][item] || item;
 }
+// 여러 날을 합친 재료별 수량. 이름은 lbl로 그날의 이름을 붙여서 넘겨요
+const namedList = (sum) =>
+  Object.entries(sum)
+    .map(([k, v]) => `${k} ${fmt(v)}개`)
+    .join(" · ") || "없음";
+// 재료별 누적 기부량. 기부한 날에 쓰던 이름으로 보여 줘요
+const giftList = (model) => {
+  const sum = {};
+  for (const r of model.all)
+    for (const [k, v] of Object.entries(r.donated)) plus(sum, lbl(k, r.day), v);
+  return namedList(sum);
+};
 // 그 날 적용되는 기본 할당량과 이자
 const ruleNow = (m, day) => rule(m, day || today());
 const timestamp = () =>
@@ -907,7 +925,7 @@ function quota(m) {
 function donationView(m) {
   const model = models[m.name],
     gifts = model.all.filter((r) => total(r.donated) > 0).reverse();
-  return `<div class="donation-summary"><div><span class="muted">누적 기부 수량</span><strong>${fmt(total(model.donations))}개</strong></div><div><span class="muted">재료별 기부량</span><p>${list(model.donations)}</p></div></div>${donationChart(model)}<p class="subtle gift-note">최근 7일 기부량입니다. 재료 기부는 수량으로 집계합니다. 골드 환산 기준은 설정되지 않았습니다.</p>`;
+  return `<div class="donation-summary"><div><span class="muted">누적 기부 수량</span><strong>${fmt(total(model.donations))}개</strong></div><div><span class="muted">재료별 기부량</span><p>${giftList(model)}</p></div></div>${donationChart(model)}<p class="subtle gift-note">최근 7일 기부량입니다. 재료 기부는 수량으로 집계합니다. 골드 환산 기준은 설정되지 않았습니다.</p>`;
 }
 function overduePanel(m) {
   const rows = models[m.name].all.filter(
@@ -1000,7 +1018,7 @@ function personal() {
     n = days.filter((d) => covered(m.name, d)).length,
     workCount = days.filter((d) => !isHoliday(d)).length;
   return (
-    `<section class="today-row"><div class="today-pair"><button type="button" class="deliver-cta" id="openDelivery"><span class="cta-fizz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="cta-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cta-title">납품하기</span><span class="cta-sub">${isHoliday(today()) ? "오늘은 납품 휴일이라 받지 않아요" : "재료와 수량을 넣으면 지금 시각으로 기록돼요"}</span></button><div class="today-quota"><h2 class="section-label">오늘의 할당량</h2>${quota(m)}</div></div>${timeBlock()}</section><section class="lower-row"><div class="lower-main">${panel("나의 납품 출석표", "", personalCalendar(m), monthControl())}</div><aside class="stats" aria-label="나의 납품 요약"><h2>한눈에 보기</h2>${stat('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', "rose", "오늘 남은 수량", "이전 미납 · 오늘 이자 포함", fmt(total(model.remaining)), "개")}${stat('<path d="M5 12.5l4.5 4.5L19 7.5"/>', "pale", "기간 완료·선납", ((n / workCount) * 100).toFixed(1) + `% 달성 · ${workCount}일 기준`, n, "일")}${stat('<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', "ink", "이월 잔량", list(model.pool), fmt(total(model.pool)), "개")}${stat('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', "soft", "누적 기부량", list(model.donations), fmt(total(model.donations)), "개")}</aside></section>` +
+    `<section class="today-row"><div class="today-pair"><button type="button" class="deliver-cta" id="openDelivery"><span class="cta-fizz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="cta-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cta-title">납품하기</span><span class="cta-sub">${isHoliday(today()) ? "오늘은 납품 휴일이라 받지 않아요" : "재료와 수량을 넣으면 지금 시각으로 기록돼요"}</span></button><div class="today-quota"><h2 class="section-label">오늘의 할당량</h2>${quota(m)}</div></div>${timeBlock()}</section><section class="lower-row"><div class="lower-main">${panel("나의 납품 출석표", "", personalCalendar(m), monthControl())}</div><aside class="stats" aria-label="나의 납품 요약"><h2>한눈에 보기</h2>${stat('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', "rose", "오늘 남은 수량", "이전 미납 · 오늘 이자 포함", fmt(total(model.remaining)), "개")}${stat('<path d="M5 12.5l4.5 4.5L19 7.5"/>', "pale", "기간 완료·선납", ((n / workCount) * 100).toFixed(1) + `% 달성 · ${workCount}일 기준`, n, "일")}${stat('<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', "ink", "이월 잔량", list(model.pool), fmt(total(model.pool)), "개")}${stat('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', "soft", "누적 기부량", giftList(model), fmt(total(model.donations)), "개")}</aside></section>` +
     panel(
       "나의 기부 내역",
       "기부한 재료의 누적 수량과 날짜별 기록",
@@ -1069,9 +1087,11 @@ function historyRanges() {
 function historyBody(m) {
   const rows = historyRows(m),
     sum = {};
-  rows.forEach((e) => plus(sum, e.item, Number(e.quantity)));
+  rows.forEach((e) =>
+    plus(sum, lbl(e.item, kdate(e.submitted_at)), Number(e.quantity)),
+  );
   const days = new Set(rows.map((e) => kdate(e.submitted_at))).size;
-  return `<div class="history-summary"><div><span>기록</span><strong>${fmt(rows.length)}건</strong></div><div><span>납품 일수</span><strong>${fmt(days)}일</strong></div><div><span>합계 수량</span><strong>${fmt(total(sum))}개</strong></div><p>${rows.length ? list(sum) : "조건에 맞는 기록이 없어요"}</p></div><span id="pg-rec" class="pg-anchor"></span>${((
+  return `<div class="history-summary"><div><span>기록</span><strong>${fmt(rows.length)}건</strong></div><div><span>납품 일수</span><strong>${fmt(days)}일</strong></div><div><span>합계 수량</span><strong>${fmt(total(sum))}개</strong></div><p>${rows.length ? namedList(sum) : "조건에 맞는 기록이 없어요"}</p></div><span id="pg-rec" class="pg-anchor"></span>${((
     pg,
   ) => recordTable(pg.rows) + pg.bar)(
     paged(
@@ -1528,7 +1548,7 @@ function showReceipt(entry, mode, expectedLeft, past) {
       `<li><span>${k}</span><i aria-hidden="true"></i><b>${v}</b></li>`;
   modal(
     "납품 명세서",
-    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWALI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item)))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script ${receiptInk(m.name)}" aria-hidden="true">${esc(msg)}${m.name === "아고" ? RC_HEART : ""}</span></div></div></div><div class="rc-actions">${dexNew ? '<p class="rc-dex-new">도감에 새 영수증이 열렸어요</p>' : ""}<button type="button" class="primary" id="rcOk">확인</button></div>`,
+    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWALI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item, past && kdate(past.submitted_at))))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script ${receiptInk(m.name)}" aria-hidden="true">${esc(msg)}${m.name === "아고" ? RC_HEART : ""}</span></div></div></div><div class="rc-actions">${dexNew ? '<p class="rc-dex-new">도감에 새 영수증이 열렸어요</p>' : ""}<button type="button" class="primary" id="rcOk">확인</button></div>`,
     (d) => {
       d.querySelector(".modal-heading")?.remove();
       d.setAttribute("aria-label", "납품 명세서");
@@ -2909,6 +2929,8 @@ const DISHES = [
   "만새기 민트 스테이크",
   "새알피자",
   "다금바리 해초 피시 버거",
+  "철갑상어 버섯 수프",
+  "선인장 열매 잣 별튀김",
   "짬",
 ];
 function openCooking() {
