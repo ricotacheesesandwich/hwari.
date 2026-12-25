@@ -54,7 +54,7 @@ for (const m of MEMBERS) {
       penalty: m.team === "새알·버섯" ? { ...m.penalty } : { ...PENALTY_1217 },
     });
 }
-// 12/26부터 규민은 빵 대신 호박 6,400개와 코코아콩 3,200개. 다른 사람은 재료만 바뀌고 수량과 이자는 그대로예요.
+// 12/26부터 규민은 빵 대신 호박 6,400개와 코코아콩 3,200개. 다른 사람은 재료 이름이 바뀌고 수량과 이자는 그대로예요.
 // 바뀐 재료도 안에서는 예전 이름(만새기, 민트, 새알, 버섯)으로 저장하고 화면에서만 새 이름으로 보여 줘요(app.js의 RENAMES).
 // 그래서 이월분과 밀린 수량이 새 재료로 1:1로 이어져요. 수량을 바꿀 때는 Supabase의 hwari_submit도 똑같이 바꿔야 해요.
 const RULE_1226 = "2026-12-26";
@@ -63,11 +63,29 @@ MEMBERS.find((m) => m.name === "규민").changes.push({
   base: { 호박: 6400, 코코아콩: 3200 },
   penalty: {},
 });
+// 12/26부터 로로·허브링은 선인장(새알)과 잣(버섯), 아고·채고애는 발광버섯(민트)으로 담당을 맞바꿔요. 이자도 담당을 따라가요.
+for (const m of MEMBERS) {
+  if (["로로", "허브링"].includes(m.name))
+    m.changes.push({
+      from: RULE_1226,
+      base: { 새알: 100, 버섯: 100 },
+      penalty: { 새알: 50, 버섯: 50, 빵: 800 },
+    });
+  if (["아고", "채고애"].includes(m.name))
+    m.changes.push({
+      from: RULE_1226,
+      base: { 민트: 200 },
+      penalty: { ...PENALTY_1217 },
+    });
+}
 // 납품 휴일(한국 시간). 이 날은 납품을 받지 않고, 할당량도 이자도 붙지 않아요.
 // 휴일 전부터 밀린 수량은 그대로 남고, 휴일이 끝난 첫 납품일부터 이자가 다시 붙어요.
 // 날짜를 바꿀 때는 Supabase의 hwari_submit 함수에 있는 v_holidays도 똑같이 바꿔야 해요.
 const HOLIDAYS = ["2026-12-23", "2026-12-24", "2026-12-25"];
 const isHoliday = (day) => HOLIDAYS.includes(day);
+// 이 날까지 남아 있던 이월분은 모두 없애요(12/26 재료 개편). 밀린 수량은 그대로 남아요.
+// Supabase의 hwari_submit에 있는 v_carry_reset과 날짜가 같아야 해요.
+const CARRY_RESET = "2026-12-25";
 function rule(member, day) {
   if (isHoliday(day)) return { base: {}, penalty: {} };
   let r = { base: member.base, penalty: member.penalty };
@@ -141,6 +159,7 @@ function calculate(member, events, start, asof = kdate(), forecast = 31) {
     return qty;
   }
   for (let d = start; d <= asof; d = shift(d, 1)) {
+    if (d === CARRY_RESET) for (const k of ITEMS) delete pool[k];
     const rl = rule(member, d),
       penalty = owing ? clone(rl.penalty) : {},
       required = clone(rl.base);
