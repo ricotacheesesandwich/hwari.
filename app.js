@@ -9,6 +9,8 @@ import {
   calculate,
   rule,
   isHoliday,
+  isClosed,
+  openBase,
 } from "./engine.js";
 import { profitView, bindProfit } from "./profit.js";
 import { calcView, bindCalc } from "./calc.js";
@@ -84,7 +86,7 @@ const $ = (s) => document.querySelector(s),
 // 최신 날짜가 위로 오게 적어 주세요.
 const RENAMES = [
   [
-    "2026-12-26",
+    "2026-12-25",
     { 만새기: "철갑상어", 민트: "발광버섯", 새알: "선인장", 버섯: "잣" },
   ],
   ["2026-12-17", { 만새기: "다금바리", 민트: "해초" }],
@@ -901,7 +903,9 @@ function quota(m) {
     for (const [k, v] of Object.entries(old.remaining)) plus(overdue, k, v);
   const ks = ITEMS.filter((k) => r.required[k] || overdue[k] || model.pool[k]);
   const rest = isHoliday(today())
-    ? '<p class="muted">오늘은 납품 휴일이에요. 할당량과 이자가 붙지 않아요.</p>'
+    ? '<p class="muted">오늘은 납품 휴일이에요. 할당량과 이자가 붙지 않아요.' +
+      (isClosed(today()) ? "" : " 미리 내면 다음 납품일로 이월돼요.") +
+      "</p>"
     : "";
   if (!ks.length)
     return rest || '<p class="empty">오늘 납품할 재료가 없습니다.</p>';
@@ -951,7 +955,7 @@ function overduePanel(m) {
 function deliveryItems(m, model) {
   return ITEMS.filter(
     (k) =>
-      ruleNow(m).base[k] ||
+      openBase(m, today())[k] ||
       model.remaining[k] > 0 ||
       model.rows[today()]?.penalty[k],
   );
@@ -1018,7 +1022,7 @@ function personal() {
     n = days.filter((d) => covered(m.name, d)).length,
     workCount = days.filter((d) => !isHoliday(d)).length;
   return (
-    `<section class="today-row"><div class="today-pair"><button type="button" class="deliver-cta" id="openDelivery"><span class="cta-fizz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="cta-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cta-title">납품하기</span><span class="cta-sub">${isHoliday(today()) ? "오늘은 납품 휴일이라 받지 않아요" : "재료와 수량을 넣으면 지금 시각으로 기록돼요"}</span></button><div class="today-quota"><h2 class="section-label">오늘의 할당량</h2>${quota(m)}</div></div>${timeBlock()}</section><section class="lower-row"><div class="lower-main">${panel("나의 납품 출석표", "", personalCalendar(m), monthControl())}</div><aside class="stats" aria-label="나의 납품 요약"><h2>한눈에 보기</h2>${stat('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', "rose", "오늘 남은 수량", "이전 미납 · 오늘 이자 포함", fmt(total(model.remaining)), "개")}${stat('<path d="M5 12.5l4.5 4.5L19 7.5"/>', "pale", "기간 완료·선납", ((n / workCount) * 100).toFixed(1) + `% 달성 · ${workCount}일 기준`, n, "일")}${stat('<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', "ink", "이월 잔량", list(model.pool), fmt(total(model.pool)), "개")}${stat('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', "soft", "누적 기부량", giftList(model), fmt(total(model.donations)), "개")}</aside></section>` +
+    `<section class="today-row"><div class="today-pair"><button type="button" class="deliver-cta" id="openDelivery"><span class="cta-fizz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="cta-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cta-title">납품하기</span><span class="cta-sub">${isClosed(today()) ? "오늘은 납품 휴일이라 받지 않아요" : isHoliday(today()) ? "오늘 내면 다음 납품일로 이월돼요" : "재료와 수량을 넣으면 지금 시각으로 기록돼요"}</span></button><div class="today-quota"><h2 class="section-label">오늘의 할당량</h2>${quota(m)}</div></div>${timeBlock()}</section><section class="lower-row"><div class="lower-main">${panel("나의 납품 출석표", "", personalCalendar(m), monthControl())}</div><aside class="stats" aria-label="나의 납품 요약"><h2>한눈에 보기</h2>${stat('<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', "rose", "오늘 남은 수량", "이전 미납 · 오늘 이자 포함", fmt(total(model.remaining)), "개")}${stat('<path d="M5 12.5l4.5 4.5L19 7.5"/>', "pale", "기간 완료·선납", ((n / workCount) * 100).toFixed(1) + `% 달성 · ${workCount}일 기준`, n, "일")}${stat('<path d="M4 12h11M11 7l5 5-5 5M20 5v14"/>', "ink", "이월 잔량", list(model.pool), fmt(total(model.pool)), "개")}${stat('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', "soft", "누적 기부량", giftList(model), fmt(total(model.donations)), "개")}</aside></section>` +
     panel(
       "나의 기부 내역",
       "기부한 재료의 누적 수량과 날짜별 기록",
@@ -1202,7 +1206,7 @@ function openDelivery(initial = {}) {
     model = models[m.name],
     items = deliveryItems(m, model);
   if (today() < start) return notify("운영 시작 전입니다.");
-  if (isHoliday(today()))
+  if (isClosed(today()))
     return notify("오늘은 납품 휴일이에요. 납품을 받지 않아요.");
   const pick = items.includes(initial.item) ? initial.item : items[0];
   modal(
@@ -1230,7 +1234,7 @@ function openDelivery(initial = {}) {
           pct = goal ? Math.min(100, (after / goal) * 100) : 100;
         $("#deliveryNeed").classList.toggle("is-done", !left);
         $("#deliveryNeed").innerHTML =
-          `<div class="need-main"><span class="need-label">${left ? "오늘 더 필요한 수량" : "오늘 할당량을 다 채웠어요"}</span><strong class="need-num">${fmt(left)}<small>개</small></strong></div><div class="need-tags"><span>기본 <b>${fmt(base)}</b></span><span>이자 <b>${fmt(penalty)}</b></span><span>이전 미납 <b>${fmt(old)}</b></span></div>`;
+          `<div class="need-main"><span class="need-label">${left ? "오늘 더 필요한 수량" : isHoliday(today()) ? "휴일이라 낸 만큼 이월돼요" : "오늘 할당량을 다 채웠어요"}</span><strong class="need-num">${fmt(left)}<small>개</small></strong></div><div class="need-tags"><span>기본 <b>${fmt(base)}</b></span><span>이자 <b>${fmt(penalty)}</b></span><span>이전 미납 <b>${fmt(old)}</b></span></div>`;
         $("#deliveryPreview").innerHTML =
           `<div class="pv-head"><span>납품 후 예상 충당량</span><strong>${fmt(after)}<small> / ${fmt(goal)}개</small></strong><em>${pct.toFixed(0)}%</em></div><div class="entry-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${goal ? (filled / goal) * 100 : 100}%"></i><b style="width:${goal ? (applied / goal) * 100 : 0}%"></b></div><div class="preview-legend"><span>기존 충당 ${fmt(filled)}개</span><span>이번 충당 ${fmt(applied)}개</span></div><div class="preview-bottom"><span>납품 후 남은 수량 <strong>${fmt(left - applied)}개</strong></span>${over ? `<span class="over-count">초과 수량 <strong>+${fmt(over)}개</strong></span>` : ""}</div>`;
       };
@@ -1316,7 +1320,7 @@ async function submitPersonal(entry, mode, expectedLeft, button) {
     if (!deliveryItems(m, model).includes(entry.item))
       throw Error("현재 납품 가능한 재료가 아닙니다.");
     if (today() < start) throw Error("운영 시작 전입니다.");
-    if (isHoliday(today()))
+    if (isClosed(today()))
       throw Error("오늘은 납품 휴일이에요. 납품을 받지 않아요.");
     const submittedDay = today(),
       left = model.remaining[entry.item] || 0;
@@ -1548,7 +1552,7 @@ function showReceipt(entry, mode, expectedLeft, past) {
       `<li><span>${k}</span><i aria-hidden="true"></i><b>${v}</b></li>`;
   modal(
     "납품 명세서",
-    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWALI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item, past && kdate(past.submitted_at))))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script ${receiptInk(m.name)}" aria-hidden="true">${esc(msg)}${m.name === "아고" ? RC_HEART : ""}</span></div></div></div><div class="rc-actions">${dexNew ? '<p class="rc-dex-new">도감에 새 영수증이 열렸어요</p>' : ""}<button type="button" class="primary" id="rcOk">확인</button></div>`,
+    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWALI<i>.</i></strong><span class="rc-tag"><span>daily</span><span>delivery</span><span>studio</span></span></div><p class="rc-addr">매일의 납품을 한 곳에서</p><div class="rc-meta"><span>RECEIPT № ${no}</span><span>${day} ${hm}</span><span>${esc(m.name)} · 납품 완료</span></div><p class="rc-sec">DELIVERY BREAKDOWN</p><ul class="rc-rows">${row("재료", esc(lbl(entry.item, past && kdate(past.submitted_at))))}${row("납품 수량", fmt(entry.quantity) + "개")}${row("할당량 충당", fmt(applied) + "개")}${over ? row(mode === "donate" ? "초과 · 기부" : "초과 · 다음 날로 이월", "+" + fmt(over) + "개") : ""}</ul><div class="rc-total"><span>TOTAL · 오늘 충당</span><b>${fmt(n.filled)} / ${fmt(n.goal)}개</b></div><p class="rc-left">${n.left ? `남은 수량 ${fmt(n.left)}개` : isHoliday(kdate(ts)) ? "낸 만큼 다음 납품일로 이월돼요" : "오늘 할당량을 다 채웠어요"}</p><p class="rc-bye">Delivered with care.</p><div class="rc-sig"><div class="sheet-barcode" aria-hidden="true"></div><p class="rc-code">${code}</p><span class="rc-script ${receiptInk(m.name)}" aria-hidden="true">${esc(msg)}${m.name === "아고" ? RC_HEART : ""}</span></div></div></div><div class="rc-actions">${dexNew ? '<p class="rc-dex-new">도감에 새 영수증이 열렸어요</p>' : ""}<button type="button" class="primary" id="rcOk">확인</button></div>`,
     (d) => {
       d.querySelector(".modal-heading")?.remove();
       d.setAttribute("aria-label", "납품 명세서");

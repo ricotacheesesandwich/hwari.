@@ -83,6 +83,16 @@ for (const m of MEMBERS) {
 // 날짜를 바꿀 때는 Supabase의 hwari_submit 함수에 있는 v_holidays도 똑같이 바꿔야 해요.
 const HOLIDAYS = ["2026-12-23", "2026-12-24", "2026-12-25"];
 const isHoliday = (day) => HOLIDAYS.includes(day);
+// 휴일이지만 다음 납품일 재료를 미리 받는 날. 할당량과 이자는 없고, 받은 만큼 이월돼요.
+// Supabase의 hwari_submit에 있는 v_prepay와 날짜가 같아야 해요.
+const PREPAY_DAYS = ["2026-12-25"];
+// 납품을 아예 받지 않는 날
+const isClosed = (day) => isHoliday(day) && !PREPAY_DAYS.includes(day);
+// 그 날 납품할 수 있는 재료의 기준 할당량. 미리 받는 휴일에는 다음 납품일의 할당량
+function openBase(member, day) {
+  if (!isClosed(day)) while (isHoliday(day)) day = shift(day, 1);
+  return rule(member, day).base;
+}
 // 이 날까지 남아 있던 이월분은 모두 없애요(12/26 재료 개편). 밀린 수량은 그대로 남아요.
 // Supabase의 hwari_submit에 있는 v_carry_reset과 날짜가 같아야 해요.
 const CARRY_RESET = "2026-12-25";
@@ -247,4 +257,6 @@ export {
   calculate,
   rule,
   isHoliday,
+  isClosed,
+  openBase,
 };
