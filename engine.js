@@ -54,7 +54,7 @@ for (const m of MEMBERS) {
       penalty: m.team === "새알·버섯" ? { ...m.penalty } : { ...PENALTY_1217 },
     });
 }
-// 12/26부터 규민은 빵 대신 호박 6,400개와 코코아콩 3,200개. 다른 사람은 재료 이름이 바뀌고 수량과 이자는 그대로예요.
+// 12/26부터 규민은 빵 대신 호박 6,400개와 코코아콩 3,200개. 다른 사람은 재료 이름이 바뀌고 수량은 그대로예요.
 // 바뀐 재료도 안에서는 예전 이름(만새기, 민트, 새알, 버섯)으로 저장하고 화면에서만 새 이름으로 보여 줘요(app.js의 RENAMES).
 // 그래서 이월분과 밀린 수량이 새 재료로 1:1로 이어져요. 수량을 바꿀 때는 Supabase의 hwari_submit도 똑같이 바꿔야 해요.
 const RULE_1226 = "2026-12-26";
@@ -63,21 +63,32 @@ MEMBERS.find((m) => m.name === "규민").changes.push({
   base: { 호박: 6400, 코코아콩: 3200 },
   penalty: {},
 });
-// 12/26부터 로로·허브링은 선인장(새알)과 잣(버섯), 아고·채고애는 발광버섯(민트)으로 담당을 맞바꿔요. 이자도 담당을 따라가요.
+// 12/26부터 로로·허브링은 선인장(새알)과 솔방울(버섯), 아고·채고애는 발광버섯(민트)으로 담당을 맞바꿔요.
 for (const m of MEMBERS) {
   if (["로로", "허브링"].includes(m.name))
     m.changes.push({
       from: RULE_1226,
       base: { 새알: 100, 버섯: 100 },
-      penalty: { 새알: 50, 버섯: 50, 빵: 800 },
+      penalty: {},
     });
   if (["아고", "채고애"].includes(m.name))
     m.changes.push({
       from: RULE_1226,
       base: { 민트: 200 },
-      penalty: { ...PENALTY_1217 },
+      penalty: {},
     });
 }
+// 한 번만 적용하는 특수 규칙. 채고애의 12/22까지 밀린 수량에 코코아콩 4,000개를 더해요.
+// Supabase의 hwari_submit에도 똑같이 들어 있어요.
+const EXTRA_DUE = { "채고애|2026-12-22": { 코코아콩: 4000 } };
+// 하루 지각비. 이 날짜의 지각분부터 재료 이자 대신 걷어요. Supabase의 hwari_fee_claim과 같아야 해요.
+const LATE_FEE = 1500000,
+  LATE_FEE_FROM = "2026-12-26";
+// 지각한 날 목록(하루에 한 건). completed는 그 날 재료를 뒤늦게 다 채운 날
+const lateDays = (model, today) =>
+  model.all.filter(
+    (r) => r.day >= LATE_FEE_FROM && r.day < today && !r.holiday && !r.onTime,
+  );
 // 납품 휴일(한국 시간). 이 날은 납품을 받지 않고, 할당량도 이자도 붙지 않아요.
 // 휴일 전부터 밀린 수량은 그대로 남고, 휴일이 끝난 첫 납품일부터 이자가 다시 붙어요.
 // 날짜를 바꿀 때는 Supabase의 hwari_submit 함수에 있는 v_holidays도 똑같이 바꿔야 해요.
@@ -100,7 +111,8 @@ function rule(member, day) {
   if (isHoliday(day)) return { base: {}, penalty: {} };
   let r = { base: member.base, penalty: member.penalty };
   for (const c of member.changes || []) if (day >= c.from) r = c;
-  return r;
+  // 지각비를 걷는 날부터는 재료 이자가 없어요
+  return day >= LATE_FEE_FROM ? { base: r.base, penalty: {} } : r;
 }
 const ITEMS = [
   "사과",
@@ -173,6 +185,8 @@ function calculate(member, events, start, asof = kdate(), forecast = 31) {
     const rl = rule(member, d),
       penalty = owing ? clone(rl.penalty) : {},
       required = clone(rl.base);
+    for (const [k, v] of Object.entries(EXTRA_DUE[member.name + "|" + d] || {}))
+      plus(penalty, k, v);
     for (const [k, v] of Object.entries(penalty)) plus(required, k, v);
     const r = {
       day: d,
@@ -259,4 +273,6 @@ export {
   isHoliday,
   isClosed,
   openBase,
+  LATE_FEE,
+  lateDays,
 };

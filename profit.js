@@ -163,7 +163,7 @@ const LOC = {
   "선인장의 심장": "아슬아슬 절벽 · 희귀",
   "라벤더 꽃잎": "꽃이 만개한 산",
   벌꿀: "꽃이 만개한 산",
-  솔방울: "늘푸른 솔숲 · 레시피의 잣",
+  솔방울: "늘푸른 솔숲",
   송이버섯: "늘푸른 솔숲 · 희귀",
   새알: "구름위 산마루",
   설탕: "사탕수수로 직접 제작",
@@ -517,7 +517,7 @@ function settingsHTML() {
 }
 export function profitView() {
   return `<section class="panel pf"><div class="panelhead"><div><h2>요리 찾기</h2><p>요리를 찾아 재료 등급과 구매가를 넣으면 세트당 수익이 바로 나와요 · 12/23 패치 반영</p></div></div>
-  <input id="pfQ" class="pf-q" type="search" placeholder="요리, 재료, 효과로 검색 (예: 만새기, 잣, 낚시 등급, 그릴)" value="${esc(st.q)}" aria-label="요리 검색" autocomplete="off">
+  <input id="pfQ" class="pf-q" type="search" placeholder="요리, 재료, 효과로 검색 (예: 만새기, 솔방울, 낚시 등급, 그릴)" value="${esc(st.q)}" aria-label="요리 검색" autocomplete="off">
   <div id="pfSet">${settingsHTML()}</div>
   <div class="pf-grid"><div class="pf-list" id="pfList">${listHTML()}</div><div class="pf-detail" id="pfDetail">${detailHTML()}</div></div></section>`;
 }

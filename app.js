@@ -11,6 +11,8 @@ import {
   isHoliday,
   isClosed,
   openBase,
+  LATE_FEE,
+  lateDays,
 } from "./engine.js";
 import { profitView, bindProfit } from "./profit.js";
 import { calcView, bindCalc } from "./calc.js";
@@ -50,6 +52,7 @@ let me = null,
   cooking = [],
   history = [],
   carryChecks = [],
+  lateFees = [],
   start = kdate(),
   serverOffset = 0,
   sim = "",
@@ -87,7 +90,7 @@ const $ = (s) => document.querySelector(s),
 const RENAMES = [
   [
     "2026-12-25",
-    { 만새기: "철갑상어", 민트: "발광버섯", 새알: "선인장", 버섯: "잣" },
+    { 만새기: "철갑상어", 민트: "발광버섯", 새알: "선인장", 버섯: "솔방울" },
   ],
   ["2026-12-17", { 만새기: "다금바리", 민트: "해초" }],
 ];
@@ -154,7 +157,16 @@ function notify(t) {
 function save() {
   localStorage.setItem(
     KEY,
-    JSON.stringify({ events, ledger, audit, cooking, start, sim, carryChecks }),
+    JSON.stringify({
+      events,
+      ledger,
+      audit,
+      cooking,
+      start,
+      sim,
+      carryChecks,
+      lateFees,
+    }),
   );
 }
 function seed(clean = false) {
@@ -263,6 +275,7 @@ async function load() {
     if (s) ({ events, ledger, audit, cooking, start, sim } = s);
     else seed();
     carryChecks = s?.carryChecks || [];
+    lateFees = s?.lateFees || [];
     return;
   }
   const clock = unwrap(await db.rpc("hwari_clock"));
@@ -302,6 +315,11 @@ async function load() {
   } catch {
     carryChecks = [];
   }
+  try {
+    lateFees = await fetchAll("hwari_late_fees");
+  } catch {
+    lateFees = [];
+  }
 }
 const historical = (name, day) =>
   history.find((h) => h.member === name && h.day === day);
@@ -329,6 +347,7 @@ function dataSig() {
       cooking,
       typeof history !== "undefined" && Array.isArray(history) ? history : 0,
       carryChecks,
+      lateFees,
       start,
       today(),
     ]);
@@ -867,6 +886,7 @@ function overview() {
       calendar(),
       periodControl(),
     ) +
+    feePanelAdmin() +
     panel(
       "완성 요리 수령 확인",
       "일리아나가 등록한 최종 요리를 수령한 후 체크하세요.",
@@ -1029,6 +1049,7 @@ function personal() {
       donationView(m),
     ) +
     overduePanel(m) +
+    feePanelOwn(m) +
     panel(
       "나의 납품 기록",
       dateLabel(today()) + " · 오늘 등록한 기록만 보여요",
@@ -1355,9 +1376,20 @@ async function submitPersonal(entry, mode, expectedLeft, button) {
       );
       await load();
     }
+    const dueBefore = feeRows([me.name])
+      .filter((x) => x.state === "due")
+      .map((x) => x.r.day);
     dialog.close();
     render();
     showReceipt({ ...entry, id: newId }, mode, expectedLeft);
+    // 이번 납품으로 지각한 날을 다 채웠으면 영수증을 닫을 때 청구서를 띄워요
+    const bill = feeRows([me.name])
+      .reverse()
+      .find((x) => x.state === "due" && !dueBefore.includes(x.r.day));
+    if (bill)
+      $("#rcOk")?.addEventListener("click", () =>
+        openFeeBill(bill.name, bill.r.day),
+      );
   } catch (e) {
     showError(e);
   } finally {
@@ -2824,6 +2856,173 @@ function bindCarryCheck(name, day) {
   if ($("#carryUncheck"))
     $("#carryUncheck").onclick = (e) => run(e.currentTarget, false);
 }
+// 지각비: 지각한 날의 재료를 다 내면 청구서가 열리고, 납품자가 "청구 완료!"를 누르면
+// 편집 관리자(관리자 1, 2)가 승인해요. 하루에 한 건씩이에요.
+const feeRecord = (name, day) =>
+  lateFees.find((f) => f.member === name && f.day === day);
+function feeRows(names) {
+  return names
+    .flatMap((name) =>
+      lateDays(models[name], today()).map((r) => {
+        const f = feeRecord(name, r.day);
+        return {
+          name,
+          r,
+          f,
+          state: f?.approved_at
+            ? "done"
+            : f
+              ? "claimed"
+              : r.completed
+                ? "due"
+                : "open",
+        };
+      }),
+    )
+    .sort(
+      (a, b) =>
+        (a.state === "done") - (b.state === "done") ||
+        b.r.day.localeCompare(a.r.day) ||
+        a.name.localeCompare(b.name),
+    );
+}
+const FEE_STATE = {
+  open: ["납품 전", "late"],
+  due: ["청구서 발행", "late"],
+  claimed: ["승인 대기", "warn"],
+  done: ["승인 완료", "ok"],
+};
+function feePanelOwn(m) {
+  const rows = feeRows([m.name]);
+  if (!rows.length) return "";
+  const due = rows.filter((x) => x.state === "due" || x.state === "open"),
+    pg = paged("fee", rows);
+  return panel(
+    "지각비 청구서",
+    due.length
+      ? `지각비 ${money(due.length * LATE_FEE)}을 내야 합니다. 하루에 ${money(LATE_FEE)}이에요.`
+      : "내야 할 지각비가 없어요.",
+    '<span id="pg-fee" class="pg-anchor"></span>' +
+      table(
+        ["지각한 날", "상태", "지각비", "안내"],
+        pg.rows.map(({ name, r, state }) => [
+          r.day,
+          badge(...FEE_STATE[state]),
+          `<strong>${money(LATE_FEE)}</strong>`,
+          state === "open"
+            ? `남은 재료를 다 내면 청구서가 나와요 · ${list(r.remaining, r.day)}`
+            : state === "due"
+              ? `<button type="button" class="primary small" data-fee-open="${name}|${r.day}">청구서 보기</button>`
+              : state === "claimed"
+                ? "관리자가 확인하고 있어요"
+                : "처리가 끝났어요",
+        ]),
+      ) +
+      pg.bar,
+  );
+}
+function feePanelAdmin() {
+  const rows = feeRows(MEMBERS.map((m) => m.name)),
+    wait = rows.filter((x) => x.state === "claimed").length,
+    pg = paged("fee", rows);
+  return panel(
+    "지각비 청구",
+    `하루 ${money(LATE_FEE)} · 납품자가 "청구 완료!"를 누르면 관리자 1, 2가 승인합니다.`,
+    '<span id="pg-fee" class="pg-anchor"></span>' +
+      table(
+        ["납품자", "지각한 날", "납품 완료", "지각비", "상태", "승인"],
+        pg.rows.map(({ name, r, f, state }) => [
+          esc(name),
+          r.day,
+          r.completed || `미완료 · ${list(r.remaining, r.day)}`,
+          money(f?.amount ?? LATE_FEE),
+          badge(...FEE_STATE[state]),
+          state === "done"
+            ? `${esc(f.approved_by || "")} · ${dt(f.approved_at)}`
+            : state === "claimed" && editor()
+              ? `<div class="actions"><button type="button" class="primary small" data-fee-approve="${name}|${r.day}">승인</button><button type="button" class="ghost small" data-fee-reject="${name}|${r.day}">되돌리기</button></div>`
+              : "–",
+        ]),
+      ) +
+      pg.bar,
+    badge(wait + "건 승인 대기", wait ? "warn" : ""),
+  );
+}
+function openFeeBill(name, day) {
+  const x = feeRows([name]).find((v) => v.r.day === day);
+  if (me?.name !== name || x?.state !== "due") return;
+  const row = (k, v) =>
+    `<li><span>${k}</span><i aria-hidden="true"></i><b>${v}</b></li>`;
+  modal(
+    "지각비 청구서",
+    `<div class="rc-slot"><div class="rc"><div class="rc-head"><strong class="rc-logo">HWALI<i>.</i></strong><span class="rc-tag"><span>late</span><span>fee</span><span>bill</span></span></div><p class="rc-addr">지각비 청구서</p><div class="rc-meta"><span>${esc(name)}</span></div><p class="rc-sec">LATE FEE</p><ul class="rc-rows">${row("지각한 날", day)}${row("납품 완료", x.r.completed)}${row("하루 지각비", money(LATE_FEE))}</ul><div class="rc-total"><span>TOTAL</span><b>${money(LATE_FEE)}</b></div><p class="rc-left">지각비 ${money(LATE_FEE)}을 내야 합니다.</p><p class="rc-bye">돈을 낸 뒤 청구 완료!를 눌러 주세요.</p></div></div><div class="rc-actions"><button type="button" class="primary" id="feeClaim">청구 완료!</button><button type="button" class="ghost" id="feeLater" style="width:100%;margin-top:8px">나중에 내기</button></div>`,
+    (d) => {
+      d.querySelector(".modal-heading")?.remove();
+      d.setAttribute("aria-label", "지각비 청구서");
+      d.classList.add("receipt-dialog");
+      $("#feeLater").onclick = () => d.close();
+      $("#feeClaim").onclick = (e) =>
+        runFee("claim", name, day, e.currentTarget);
+      $("#feeClaim").focus({ preventScroll: true });
+    },
+  );
+}
+async function runFee(action, name, day, btn) {
+  btn.disabled = true;
+  try {
+    if (action !== "claim") requireEditor();
+    if (DEMO) {
+      if (action === "claim")
+        lateFees.push({
+          id: uid(),
+          member: name,
+          day,
+          amount: LATE_FEE,
+          claimed_at: timestamp(),
+          approved_at: null,
+        });
+      else if (action === "approve")
+        Object.assign(feeRecord(name, day), {
+          approved_at: timestamp(),
+          approved_by: me.name,
+        });
+      else lateFees = lateFees.filter((f) => f !== feeRecord(name, day));
+      save();
+    } else {
+      unwrap(
+        await (action === "claim"
+          ? db.rpc("hwari_fee_claim", { p_day: day })
+          : db.rpc("hwari_fee_" + action, { p_member: name, p_day: day })),
+      );
+      await load();
+    }
+    if ($("#modal").open) $("#modal").close();
+    render();
+    notify(
+      {
+        claim: "청구 완료! 관리자 승인을 기다려 주세요.",
+        approve: "지각비 청구 완료를 승인했어요.",
+        reject: "청구 완료를 되돌렸어요.",
+      }[action],
+    );
+  } catch (e) {
+    btn.disabled = false;
+    showError(e);
+  }
+}
+function bindFees() {
+  const on = (key, fn) =>
+    document
+      .querySelectorAll(`[data-fee-${key}]`)
+      .forEach(
+        (b) =>
+          (b.onclick = () =>
+            fn(...b.getAttribute("data-fee-" + key).split("|"), b)),
+      );
+  on("open", openFeeBill);
+  on("approve", (n, d, b) => runFee("approve", n, d, b));
+  on("reject", (n, d, b) => runFee("reject", n, d, b));
+}
 async function confirmRecords(ids, input) {
   if (!canConfirm()) return;
   const inReceipt = $("#modal").open && receiptTarget && $("#modal .receipt");
@@ -3046,6 +3245,7 @@ function bindV4() {
   document
     .querySelectorAll("[data-cook-day]")
     .forEach((b) => (b.onclick = () => cookingDay(b.dataset.cookDay)));
+  bindFees();
   if ($("#openLedger")) $("#openLedger").onclick = openLedger;
   if ($("#openCooking")) $("#openCooking").onclick = openCooking;
   bindCookingReceive();
